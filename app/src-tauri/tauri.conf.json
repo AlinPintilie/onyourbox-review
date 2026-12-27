@@ -29,7 +29,8 @@
     "shortDescription": "Local review and plagiarism checking for scientific papers",
     "license": "Apache-2.0",
     "resources": {
-      "resources/llama/": "llama/"
+      "resources/llama/": "llama/",
+      "resources/engine/": "engine/"
     },
     "icon": [
       "icons/32x32.png",
@@ -39,7 +40,8 @@
       "icons/icon.ico"
     ],
     "macOS": {
-      "minimumSystemVersion": "11.0"
+      "minimumSystemVersion": "13.3",
+      "signingIdentity": "-"
     }
   }
 }

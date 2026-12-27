@@ -14,7 +14,8 @@ leaves your machine; at privacy level 1 only bibliography lookups (DOIs, referen
 [DESIGN.md](DESIGN.md).
 
 **Status: Beta.** The deterministic engine and CLI (M1) and the AI layers
-(M2) work; the desktop app (M3) runs from the repository; a self-contained installer (M4) is not done yet.
+(M2) work; the desktop app (M3) runs from the repository; the app it builds is self-contained, but a signed and
+notarised installer (M4) is not done yet.
 
 > **Not a verdict.** The report points to passages worth checking. It does not prove plagiarism or
 > misconduct, and the AI layers can be wrong. Every finding needs a human reading of the paper and the
@@ -228,13 +229,19 @@ npm run dev        # development window, uses engine/.venv
 npm run build      # OnYourBox Paper Review.app + .dmg in src-tauri/target/release/bundle/
 ```
 
+`npm run build` also runs `scripts/build-engine.sh`, which freezes the Python engine (PyInstaller, on a pinned
+portable Python) into the app, so the installed app needs neither Python nor this repository. It requires
+macOS 13.3 or later on Apple silicon. The app is not notarised yet: a copy downloaded from the internet has to
+be allowed once in System Settings > Privacy & Security. After changing the dependencies in
+`engine/pyproject.toml`, run `scripts/build-engine.sh --lock` to refresh `engine/packaging/requirements.txt`.
+
 Both first run `scripts/fetch-llama.sh`, which puts a pinned, checksum-verified llama.cpp release
 (`llama-server`, MIT) into `src-tauri/resources/llama/` for the built-in AI. When running the engine from
 the repository, `llama-server` is taken from `ONYOURBOX_REVIEW_LLAMA_SERVER` or the `PATH`
 (`brew install llama.cpp`).
 
 The development build starts the engine from `engine/.venv`; set `ONYOURBOX_REVIEW_ENGINE` to use another
-`onyourbox-review` executable. A self-contained bundle (engine frozen with PyInstaller) is part of M4.
+`onyourbox-review` executable.
 
 ## Evaluation
 
