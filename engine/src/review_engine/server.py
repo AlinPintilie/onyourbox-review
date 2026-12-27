@@ -436,7 +436,26 @@ def make_handler(app: App):
                 return self.json({"version": __version__, "home": str(default_home()), "platform": sys.platform,
                                   "python": platform.python_version(), "profiles": list_profiles(),
                                   "llm": _llm_public(effective_llm()), "ai_tasks": sorted(AI_TASKS),
+                                  "auto_update": not (app.runs.root.parent / "no-update-check").exists(),
+                                  "desktop_version": os.getenv("ONYOURBOX_DESKTOP_VERSION"),
                                   "native_dialogs": sys.platform == "darwin"})
+            if method == "POST" and seg == ["desktop-update"]:
+                if not os.getenv("ONYOURBOX_DESKTOP_VERSION"):
+                    return self.err(404, "Updates require the desktop app.")
+                body = self.body()
+                if "automatic" in body:
+                    flag = app.runs.root.parent / "no-update-check"
+                    if body["automatic"]:
+                        flag.unlink(missing_ok=True)
+                    else:
+                        flag.touch()
+                    return self.json({"ok": True})
+                install = body.get("install") is True
+                if install and (any(r.status in ("running", "queued") for r in app.runs.all())
+                                or (app.downloads.state or {}).get("status") == "running"):
+                    return self.err(409, "Wait for reviews and downloads to finish before updating.")
+                print("ONYOURBOX_INSTALL_UPDATE" if install else "ONYOURBOX_CHECK_UPDATE", flush=True)
+                return self.json({"ok": True})
             if method == "POST" and seg == ["import"]:
                 return self.json(app.runs.import_review(self._raw).to_dict(), 201)
             if seg[0] == "llm":

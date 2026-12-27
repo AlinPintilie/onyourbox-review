@@ -1,6 +1,6 @@
 [project]
 name = "onyourbox-review-engine"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local, evidence-first review and plagiarism checking for scientific papers."
 license = "Apache-2.0"
 requires-python = ">=3.11"

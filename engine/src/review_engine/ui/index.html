@@ -18,7 +18,7 @@
     <small id="import-status" role="status" hidden></small>
     <nav id="history" class="history"></nav>
     <div class="side-foot">
-      <button class="nav" data-view="settings">Settings <i id="ai-dot" class="attn" hidden title="AI not set up"></i></button>
+      <button class="nav" data-view="settings">Settings <strong id="update-badge" hidden>Update available</strong> <i id="ai-dot" class="attn" hidden title="AI not set up"></i></button>
     </div>
   </aside>
 
@@ -180,6 +180,14 @@
       <div class="card row-card">
         <div><h2>Storage</h2><p class="dim small">Checks and downloaded articles are kept in <code id="home"></code>.</p></div>
         <button class="btn" id="open-home">Show in Finder</button>
+      </div>
+      <div class="card" id="updates" hidden>
+        <h2>App updates</h2>
+        <p id="update-status" class="small" role="status"></p>
+        <button class="btn" id="check-update">Check for updates</button>
+        <button class="btn primary" id="install-update" hidden>Install and restart</button>
+        <label class="check"><input type="checkbox" id="auto-update" checked> Check on startup</label>
+        <p class="dim small">Checks GitHub for a signed desktop release. No manuscript data is sent.</p>
       </div>
       <p class="dim small center" id="version"></p>
     </section>

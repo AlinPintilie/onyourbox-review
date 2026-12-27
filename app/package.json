@@ -1,14 +1,14 @@
 {
   "name": "onyourbox-review-app",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "Apache-2.0",
   "scripts": {
     "tauri": "tauri",
     "fetch-llama": "bash scripts/fetch-llama.sh",
     "build-engine": "bash scripts/build-engine.sh",
     "dev": "npm run fetch-llama && tauri dev --config src-tauri/tauri.dev.conf.json",
-    "build": "npm run fetch-llama && npm run build-engine && tauri build",
+    "build": "npm run fetch-llama && npm run build-engine && cargo build --manifest-path src-tauri/Cargo.toml --release --locked && tauri bundle",
     "icons": "tauri icon ../engine/src/review_engine/ui/mark.svg"
   },
   "devDependencies": {

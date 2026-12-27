@@ -15,6 +15,8 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod updates;
+
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -95,6 +97,7 @@ fn start_engine(app: &tauri::AppHandle) {
         .env("ONYOURBOX_REVIEW_PARENT_STDIN", "1")
         .env("TANDEM_REVIEW_PARENT_STDIN", "1")
         .env("PYTHONUNBUFFERED", "1")
+        .env("ONYOURBOX_DESKTOP_VERSION", env!("CARGO_PKG_VERSION"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -135,7 +138,9 @@ fn start_engine(app: &tauri::AppHandle) {
         let errlog = errlog.clone();
         std::thread::spawn(move || {
             for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-                if let Some(url) = line.strip_prefix("ONYOURBOX_REVIEW_READY ").or_else(|| line.strip_prefix("TANDEM_REVIEW_READY ")) {
+                if line == "ONYOURBOX_CHECK_UPDATE" || line == "ONYOURBOX_INSTALL_UPDATE" {
+                    updates::request(win.clone(), line == "ONYOURBOX_INSTALL_UPDATE");
+                } else if let Some(url) = line.strip_prefix("ONYOURBOX_REVIEW_READY ").or_else(|| line.strip_prefix("TANDEM_REVIEW_READY ")) {
                     match Url::parse(url.trim()) {
                         Ok(u) => {
                             ready.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -185,6 +190,8 @@ fn stop_engine(app: &tauri::AppHandle) {
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Engine { child: Mutex::new(None), _stdin: Mutex::new(None) })
         .setup(|app| {
             start_engine(app.handle());

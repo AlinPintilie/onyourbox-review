@@ -1,0 +1,63 @@
+name: Release macOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['app/src-tauri/tauri.conf.json']
+permissions:
+  contents: read
+concurrency: macos-release
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main' && github.repository == 'AlinPintilie/onyourbox-review'
+    environment: macos-release
+    runs-on: macos-15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check release version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -er '.version' app/src-tauri/tauri.conf.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if ! gh release view "v$version" >/dev/null 2>&1; then
+            echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-python@v5
+        if: steps.version.outputs.tag
+        with:
+          python-version: '3.12'
+      - name: Build and test the engine
+        if: steps.version.outputs.tag
+        working-directory: app
+        run: |
+          npm ci
+          npm run fetch-llama
+          npm run build-engine
+          python -m pip install -e '../engine[dev]'
+          python -m pytest ../engine/tests -q
+      - name: Sign and package
+        if: steps.version.outputs.tag
+        working-directory: app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        run: |
+          export RUSTFLAGS="--remap-path-prefix=$HOME=/build"
+          (cd src-tauri && cargo build --locked --release)
+          node_modules/.bin/tauri bundle --ci
+          python scripts/release-assets.py "$RUNNER_TEMP/assets"
+      - name: Publish release
+        if: steps.version.outputs.tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          gh release create "$TAG" "$RUNNER_TEMP"/assets/* --target "$GITHUB_SHA" \
+            --title "OnYourBox Paper Review $TAG" --generate-notes \
+            --notes "Download the DMG for Apple silicon, macOS 13.3+. Ad-hoc signed, not Apple notarized. The .tar.gz and .sig are for in-app updates."

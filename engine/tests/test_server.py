@@ -167,3 +167,23 @@ def test_brand_and_existing_installations(tmp_path, monkeypatch):
     assert default_home() == tmp_path / "existing"
     monkeypatch.setenv("ONYOURBOX_REVIEW_HOME", str(tmp_path / "selected"))
     assert default_home() == tmp_path / "selected"
+
+
+def test_desktop_update_bridge(srv, monkeypatch, capsys):
+    base, app = srv
+    monkeypatch.delenv("ONYOURBOX_DESKTOP_VERSION", raising=False)
+    assert call(base, "/api/desktop-update", "POST", {})[0] == 404
+    monkeypatch.setenv("ONYOURBOX_DESKTOP_VERSION", "0.2.0")
+    assert call(base, "/api/status")[1]["auto_update"]
+    assert call(base, "/api/desktop-update", "POST", {"automatic": False})[0] == 200
+    assert not call(base, "/api/status")[1]["auto_update"]
+    assert call(base, "/api/desktop-update", "POST", {"automatic": True})[0] == 200
+    assert call(base, "/api/desktop-update", "POST", {"install": True}, token="bad")[0] == 401
+    assert call(base, "/api/desktop-update", "POST", {"install": False})[0] == 200
+    assert "ONYOURBOX_CHECK_UPDATE" in capsys.readouterr().out
+    app.downloads.state = {"status": "running"}
+    assert call(base, "/api/desktop-update", "POST", {"install": True})[0] == 409
+    assert "ONYOURBOX_INSTALL_UPDATE" not in capsys.readouterr().out
+    app.downloads.state = None
+    assert call(base, "/api/desktop-update", "POST", {"install": True})[0] == 200
+    assert "ONYOURBOX_INSTALL_UPDATE" in capsys.readouterr().out
