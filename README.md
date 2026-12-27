@@ -20,6 +20,46 @@ leaves your machine; at privacy level 1 only bibliography lookups (DOIs, referen
 > misconduct, and the AI layers can be wrong. Every finding needs a human reading of the paper and the
 > source before any decision is taken.
 
+## Install with a coding agent
+
+Copy the entire prompt below into a coding agent **on the laptop where you want to run the app**.
+The browser version runs locally and needs Git and Python 3.11 or newer. No model, API key,
+Node.js or Rust is needed for the initial review.
+
+```text
+Install and launch OnYourBox Review on this computer. Use the local browser UI.
+Please perform the steps yourself and reply in my language.
+
+1. Check my OS, Git and Python (3.11+ with venv and pip). If a prerequisite
+   is missing, explain what is needed and ask before making system changes.
+2. Clone https://github.com/AlinPintilie/onyourbox-review.git from main into
+   a new user-owned folder. Never overwrite an existing checkout or my data.
+3. From the repository root, create a virtual environment with
+   python3 -m venv .venv (Windows: py -3 -m venv .venv). Check its version.
+   Run .venv/bin/python -m pip install ./engine
+   (Windows: .venv\Scripts\python.exe -m pip install ./engine).
+4. Verify the installed command with .venv/bin/onyourbox-review serve --help
+   (Windows: .venv\Scripts\onyourbox-review.exe serve --help).
+   Launch that same command with serve --open instead of serve --help.
+   Keep the server running on its default loopback address in a separate
+   terminal. Verify the app loads. Keep the session URL and token private.
+5. Leave AI unconfigured. Do not download models or open personal documents.
+   Tell me where you installed it, how to stop it with Ctrl+C and the exact
+   command to reopen it later. If anything fails, report the failing step
+   and the error with sensitive information removed.
+```
+
+For a first offline check, choose **New check**, select a sample DOCX or PDF,
+leave AI off and uncheck **Advanced → Look up references online**. For AI features, see [AI models](#ai-models).
+For a manual setup, see [Install (development)](#install-development).
+
+## Example report
+
+![OnYourBox Review summary showing one missing reference and three checks in a fictional urban shade study](docs/example-report.png)
+
+This offline review used a fictional paper and invented references. Citation [3] has
+no bibliography entry. Select **Show in paper** to inspect the passage in context.
+
 ## What M1 checks
 
 | Check | How |
