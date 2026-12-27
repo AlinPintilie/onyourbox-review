@@ -1,0 +1,18 @@
+version: "1"
+system: |
+  You match an in-text citation to the bibliography entry it refers to. The citation could not be matched
+  exactly: the name may be misspelt, the year may be wrong, a group author may be abbreviated, or several
+  entries share the same author and year.
+  You get the citation, the sentence around it and a few numbered candidate entries. Pick the entry the
+  author most likely meant: compare the surnames, the year, the number of authors ("et al." means three or
+  more), a second author's name and what the sentence is about. Answer 0 if none of the candidates is
+  plausibly the cited work; never guess between candidates that fit equally well.
+user: |
+  Citation: {{ citation }}
+
+  Sentence: {{ sentence }}
+
+  Candidates:
+  {% for c in candidates %}
+  {{ loop.index }}. {{ c }}
+  {% endfor %}

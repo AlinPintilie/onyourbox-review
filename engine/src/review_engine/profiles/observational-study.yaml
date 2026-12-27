@@ -1,0 +1,77 @@
+id: observational-study
+title: 'Observational study: cohort, case-control, cross-sectional (STROBE)'
+description: Observational epidemiological study reported according to STROBE.
+required_sections:
+- name: abstract
+  pattern: ^(abstract|summary|rezumat|structured abstract)$
+  severity: minor
+  message: No Abstract section was found.
+- name: introduction
+  pattern: introduc|background|introducere|context
+  severity: minor
+  message: No Introduction/Background section was found.
+- name: methods
+  pattern: method|materials|patients|participants|study design|metod|material
+  severity: minor
+  message: No Methods section was found.
+- name: results
+  pattern: result|findings|rezultat
+  severity: minor
+  message: No Results section was found.
+- name: discussion
+  pattern: discussion|discuți|discutii|discuție
+  severity: minor
+  message: No Discussion section was found.
+required_mentions:
+- name: study_design
+  pattern: cohort|case[- ]control|cross[- ]sectional|retrospective|prospective|registry
+  severity: minor
+  message: The study design is not named (STROBE item 1).
+- name: setting_period
+  pattern: between \w+ \d{4} and|from \w+ \d{4} (to|until)|\b(19|20)\d{2}\s*[-–]\s*(19|20)\d{2}\b|enrol+ed|recruited
+  severity: minor
+  message: The setting, recruitment period or dates are not described (STROBE item 5).
+- name: eligibility
+  pattern: inclusion criteria|exclusion criteria|eligib|were included|were excluded
+  severity: minor
+  message: Eligibility criteria are not described (STROBE item 6).
+- name: confounding
+  pattern: confound|adjust(ed|ing|ment)|multivariable|multivariate|propensity
+  severity: minor
+  message: Confounding and adjustment are not addressed (STROBE item 12).
+- name: missing_data
+  pattern: missing (data|values)|imputation|complete[- ]case
+  severity: minor
+  message: Handling of missing data is not described (STROBE item 12c).
+- name: bias
+  pattern: \bbias
+  severity: minor
+  message: Potential sources of bias are not discussed (STROBE item 9).
+- name: statistical_methods
+  pattern: statistic|regression|t-test|chi-square|anova|mann[- ]whitney|confidence interval|\bp ?[<=]
+  severity: minor
+  message: The statistical methods are not described.
+- name: ethics_approval
+  pattern: ethic(s|al) (committee|approval|board)|institutional review board|\bIRB\b|approved by|comisia de etic|acordul
+    comisiei
+  severity: minor
+  message: No ethics committee approval is mentioned.
+- name: limitations
+  pattern: \blimitation|limitări|limitari|limitele studiului
+  severity: minor
+  message: The limitations are not discussed.
+- name: funding
+  pattern: \bfund(ing|ed)\b|grant|no external (funding|support)|finanțare|finantare
+  severity: minor
+  message: Funding sources (or their absence) are not stated.
+- name: conflicts_of_interest
+  pattern: conflicts? of interest|competing interests?|disclosure|conflict de interese
+  severity: minor
+  message: Conflicts of interest are not declared.
+severity_overrides:
+  retracted_reference: critical
+  reference_expression_of_concern: major
+reviewer_focus: causal language that an observational design cannot support; confounding and how it was adjusted
+  for; selection and information bias; missing data; whether associations are reported with confidence intervals;
+  generalisability of the sample.
+citation_order: any

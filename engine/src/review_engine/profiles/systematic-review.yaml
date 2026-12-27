@@ -1,0 +1,80 @@
+id: systematic-review
+title: Systematic review / meta-analysis (PRISMA 2020)
+description: Systematic review with or without meta-analysis, reported according to PRISMA 2020.
+required_sections:
+- name: abstract
+  pattern: ^(abstract|summary|rezumat|structured abstract)$
+  severity: minor
+  message: No Abstract section was found.
+- name: introduction
+  pattern: introduc|background|introducere|context
+  severity: minor
+  message: No Introduction/Background section was found.
+- name: methods
+  pattern: method|materials|patients|participants|study design|metod|material
+  severity: minor
+  message: No Methods section was found.
+- name: results
+  pattern: result|findings|rezultat
+  severity: minor
+  message: No Results section was found.
+- name: discussion
+  pattern: discussion|discuți|discutii|discuție
+  severity: minor
+  message: No Discussion section was found.
+required_mentions:
+- name: protocol_registration
+  pattern: PROSPERO|CRD\d{8,}|protocol (was )?(registered|published)|OSF|registration
+  severity: major
+  message: Protocol registration (e.g. PROSPERO) is not mentioned (PRISMA item 24).
+- name: databases
+  pattern: pubmed|medline|embase|scopus|web of science|cochrane|cinahl|psycinfo|google scholar
+  severity: major
+  message: The databases searched are not named (PRISMA item 6).
+- name: search_dates
+  pattern: (searched|search(es)? (was|were) (conducted|performed|run)|from inception|up to|until) .{0,60}(19|20)\d{2}
+  severity: minor
+  message: The dates of the search are not given (PRISMA item 6).
+- name: search_strategy
+  pattern: search (strategy|string|terms)|keywords|MeSH|boolean
+  severity: minor
+  message: The search strategy is not described (PRISMA item 7).
+- name: selection_process
+  pattern: (two|2|independent(ly)?) (review|reviewer|author)s?|screened|in duplicate
+  severity: minor
+  message: The selection process (independent screening by two reviewers) is not described (PRISMA item 8).
+- name: risk_of_bias
+  pattern: risk of bias|RoB ?2|ROBINS|Newcastle[- ]Ottawa|QUADAS|quality assessment|JBI
+  severity: major
+  message: Risk-of-bias / quality assessment of included studies is not described (PRISMA item 11).
+- name: flow_diagram
+  pattern: PRISMA|flow (diagram|chart)
+  severity: minor
+  message: No PRISMA flow diagram was found (PRISMA item 16a).
+- name: certainty
+  pattern: GRADE|certainty of (the )?evidence|quality of (the )?evidence
+  severity: suggestion
+  message: The certainty of the evidence (e.g. GRADE) is not assessed (PRISMA item 15).
+- name: heterogeneity
+  pattern: heterogeneit|I\s?²|I2\b|random[- ]effects|fixed[- ]effect
+  severity: suggestion
+  message: Heterogeneity / synthesis model is not described (PRISMA item 13). Ignore if no meta-analysis was done.
+- name: limitations
+  pattern: \blimitation|limitări|limitari|limitele studiului
+  severity: minor
+  message: The limitations are not discussed.
+- name: funding
+  pattern: \bfund(ing|ed)\b|grant|no external (funding|support)|finanțare|finantare
+  severity: minor
+  message: Funding sources (or their absence) are not stated.
+- name: conflicts_of_interest
+  pattern: conflicts? of interest|competing interests?|disclosure|conflict de interese
+  severity: minor
+  message: Conflicts of interest are not declared.
+severity_overrides:
+  retracted_reference: critical
+  reference_expression_of_concern: major
+reviewer_focus: reproducibility of the search; independent screening and extraction; risk-of-bias assessment and
+  whether it informs conclusions; heterogeneity and whether pooling is justified; publication bias; certainty of
+  evidence; conclusions stronger than the included studies allow.
+citation_order: any

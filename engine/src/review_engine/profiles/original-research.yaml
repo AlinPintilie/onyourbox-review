@@ -1,0 +1,53 @@
+id: original-research
+title: Original research article
+description: Empirical study in IMRaD format (any field). Checks structure, ethics, limitations and declarations.
+required_sections:
+- name: abstract
+  pattern: ^(abstract|summary|rezumat|structured abstract)$
+  severity: minor
+  message: No Abstract section was found.
+- name: introduction
+  pattern: introduc|background|introducere|context
+  severity: minor
+  message: No Introduction/Background section was found.
+- name: methods
+  pattern: method|materials|patients|participants|study design|metod|material
+  severity: minor
+  message: No Methods section was found.
+- name: results
+  pattern: result|findings|rezultat
+  severity: minor
+  message: No Results section was found.
+- name: discussion
+  pattern: discussion|discuți|discutii|discuție
+  severity: minor
+  message: No Discussion section was found.
+- name: conclusion
+  pattern: conclusion|concluzi
+  severity: suggestion
+  message: No Conclusion(s) section was found.
+required_mentions:
+- name: objective
+  pattern: \b(aim|aims|objective|purpose|hypothes[ie]s)\b|scopul|obiectiv
+  severity: minor
+  message: The study objective or hypothesis is not stated explicitly.
+- name: statistical_methods
+  pattern: statistic|regression|t-test|chi-square|anova|mann[- ]whitney|confidence interval|\bp ?[<=]
+  severity: minor
+  message: The statistical methods are not described.
+- name: limitations
+  pattern: \blimitation|limitări|limitari|limitele studiului
+  severity: minor
+  message: The limitations are not discussed.
+- name: funding
+  pattern: \bfund(ing|ed)\b|grant|no external (funding|support)|finanțare|finantare
+  severity: minor
+  message: Funding sources (or their absence) are not stated.
+- name: conflicts_of_interest
+  pattern: conflicts? of interest|competing interests?|disclosure|conflict de interese
+  severity: minor
+  message: Conflicts of interest are not declared.
+reviewer_focus: a clearly stated research question; whether the design can answer it; sample size and selection;
+  whether the conclusions follow from the results without overgeneralising; whether limitations and confounders
+  are addressed.
+citation_order: any

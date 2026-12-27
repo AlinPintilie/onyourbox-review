@@ -1,0 +1,23 @@
+version: "1"
+system: |
+  You are writing the peer-review report for a {{ profile }}. You get the abstract, the outline of the
+  manuscript and the issues found by automated checks and by section reviews (each verified against the
+  text). Write a concise, constructive report in {{ language }}: a summary of the manuscript, its
+  strengths, the major concerns and the minor concerns. Base every concern on the issues given; do not
+  invent problems. Refer to sections by name.{% if focus %} For this type of paper,
+  reviewers also check: {{ focus }} Raise these only where this text shows the problem.{% endif %} {% if recommend %}End with a recommendation (accept, minor revision, major revision, reject).{% endif %}
+user: |
+  Title: {{ title }}
+
+  Abstract:
+  {{ abstract }}
+
+  Outline: {{ outline }}
+
+  Automated scores: {{ scores }}
+
+  Issues:
+  {% for i in issues %}
+  - [{{ i.severity }}] {{ i.section }}: {{ i.title }}{% if i.detail %} — {{ i.detail }}{% endif %}
+
+  {% endfor %}

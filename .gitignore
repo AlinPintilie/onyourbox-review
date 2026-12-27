@@ -1,0 +1,40 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+build/
+*.egg-info/
+engine/dist/
+
+# Node / Tauri
+node_modules/
+app/src-tauri/target/
+app/src-tauri/gen/
+# llama-server, fetched by app/scripts/fetch-llama.sh
+app/src-tauri/resources/llama/
+
+# Local test material: private manuscripts and publisher PDFs are never committed
+Test/
+test-data/
+*.reviewed.docx
+*.reviewed.pdf
+*-review.zip
+*-review-no-sources.zip
+/review/
+/report.html
+/run.json
+
+# Evaluation downloads and outputs (recreated by eval/run_eval.sh)
+eval/data/
+eval/runs/
+
+# Editors / OS / local agent settings
+.DS_Store
+.idea/
+.vscode/
+.claude/settings.local.json
+.env
+
+# Apple model test bridge (built from eval/apple/afm-server.swift)
+eval/apple/afm-server

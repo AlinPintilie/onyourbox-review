@@ -1,0 +1,49 @@
+id: engineering-cs
+title: Engineering / computer science paper
+description: Technical paper with methods, experiments and evaluation (engineering, informatics, applied sciences).
+required_sections:
+- name: abstract
+  pattern: ^(abstract|summary|rezumat|structured abstract)$
+  severity: minor
+  message: No Abstract section was found.
+- name: introduction
+  pattern: introduc|background|introducere|context
+  severity: minor
+  message: No Introduction section was found.
+- name: related_work
+  pattern: related work|state of the art|background|literature review|stadiul actual|lucrări similare
+  severity: suggestion
+  message: No Related work / State of the art section was found.
+- name: method
+  pattern: method|approach|architecture|design|system|model|implementation|metod|implementare|arhitectur
+  severity: minor
+  message: No Method / Approach section was found.
+- name: evaluation
+  pattern: experiment|evaluation|results|validation|benchmark|rezultat|evaluare
+  severity: minor
+  message: No Experiments / Evaluation section was found.
+- name: conclusion
+  pattern: conclusion|concluzi
+  severity: minor
+  message: No Conclusion(s) section was found.
+required_mentions:
+- name: baselines
+  pattern: baseline|compared (with|to|against)|state[- ]of[- ]the[- ]art|outperform
+  severity: minor
+  message: No comparison with baselines or prior work was found.
+- name: datasets
+  pattern: dataset|data set|benchmark|corpus|testbed|test bench|set de date
+  severity: minor
+  message: The datasets / experimental setup are not described.
+- name: reproducibility
+  pattern: github|gitlab|zenodo|source code|code is available|available at|hyperparameter|seed|replicat
+  severity: suggestion
+  message: Code availability or the details needed to reproduce the experiments are not given.
+- name: threats
+  pattern: limitation|threats to validity|future work|limitări|limitari|direcții viitoare
+  severity: suggestion
+  message: Limitations / threats to validity are not discussed.
+reviewer_focus: novelty relative to prior work; fair baselines with equal tuning; whether evaluation metrics and
+  datasets fit the claim; statistical significance or variance over runs; ablations; reproducibility; claims of
+  generality beyond the tested settings.
+citation_order: any

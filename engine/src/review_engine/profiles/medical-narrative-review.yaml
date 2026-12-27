@@ -1,0 +1,37 @@
+id: medical-narrative-review
+title: Medical narrative review
+description: >
+  Narrative literature review in medicine. Adds structure expectations and treats retracted
+  references as critical.
+citation_order: sequential   # Vancouver/AMA number references in order of first citation
+required_sections:
+  - name: abstract
+    pattern: "^abstract$"
+    severity: minor
+    message: No Abstract section was found.
+  - name: introduction
+    pattern: "introduction|background"
+    severity: minor
+    message: No Introduction/Background section was found.
+  - name: conclusion
+    pattern: "conclusion"
+    severity: minor
+    message: No Conclusion(s) section was found.
+required_mentions:
+  - name: objective
+    pattern: "\\b(aim|aims|objective|purpose)\\b.{0,80}\\b(review|study|paper|article)\\b|this (narrative )?review (aims|seeks|explores|discusses|summari[sz]es)"
+    severity: minor
+    message: The review does not state its aim/objective explicitly.
+  - name: search_approach
+    pattern: "\\b(pubmed|medline|embase|scopus|web of science|google scholar|cochrane|literature search|searched)\\b"
+    severity: minor
+    message: >
+      The literature search approach (databases, period, keywords) is not described. Narrative reviews
+      are not required to be systematic, but describing how literature was identified is expected.
+  - name: limitations
+    pattern: "\\blimitation"
+    severity: minor
+    message: The review does not discuss its limitations.
+severity_overrides:
+  retracted_reference: critical
+  reference_expression_of_concern: major

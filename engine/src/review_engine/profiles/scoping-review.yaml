@@ -1,0 +1,60 @@
+id: scoping-review
+title: Scoping review (PRISMA-ScR)
+description: Scoping review reported according to PRISMA-ScR.
+required_sections:
+- name: abstract
+  pattern: ^(abstract|summary|rezumat|structured abstract)$
+  severity: minor
+  message: No Abstract section was found.
+- name: introduction
+  pattern: introduc|background|introducere|context
+  severity: minor
+  message: No Introduction/Background section was found.
+- name: methods
+  pattern: method|materials|patients|participants|study design|metod|material
+  severity: minor
+  message: No Methods section was found.
+- name: results
+  pattern: result|findings|rezultat
+  severity: minor
+  message: No Results section was found.
+- name: discussion
+  pattern: discussion|discuți|discutii|discuție
+  severity: minor
+  message: No Discussion section was found.
+required_mentions:
+- name: protocol
+  pattern: protocol|OSF|registered
+  severity: minor
+  message: A protocol (or its registration) is not mentioned (PRISMA-ScR item 5).
+- name: framework
+  pattern: Arksey|O'?Malley|Levac|JBI|Joanna Briggs|PRISMA-ScR
+  severity: minor
+  message: The methodological framework (Arksey & O'Malley, JBI, PRISMA-ScR) is not cited.
+- name: databases
+  pattern: pubmed|medline|embase|scopus|web of science|cochrane|cinahl|psycinfo|google scholar
+  severity: major
+  message: The sources of evidence searched are not named (PRISMA-ScR item 7).
+- name: eligibility
+  pattern: eligib|inclusion criteria|population.{0,20}concept.{0,20}context|\bPCC\b
+  severity: minor
+  message: Eligibility criteria are not described (PRISMA-ScR item 6).
+- name: charting
+  pattern: chart(ing|ed)|data extraction|extracted
+  severity: minor
+  message: The data-charting process is not described (PRISMA-ScR item 10).
+- name: limitations
+  pattern: \blimitation|limitări|limitari|limitele studiului
+  severity: minor
+  message: The limitations are not discussed.
+- name: funding
+  pattern: \bfund(ing|ed)\b|grant|no external (funding|support)|finanțare|finantare
+  severity: minor
+  message: Funding sources (or their absence) are not stated.
+- name: conflicts_of_interest
+  pattern: conflicts? of interest|competing interests?|disclosure|conflict de interese
+  severity: minor
+  message: Conflicts of interest are not declared.
+reviewer_focus: a clear scoping question (population, concept, context); a reproducible search; how evidence was
+  charted; that the review maps evidence rather than drawing effectiveness conclusions.
+citation_order: any

@@ -1,0 +1,33 @@
+id: social-sciences
+title: Social sciences / humanities article
+description: Article in social sciences, economics, education, law or humanities (author-year citations).
+required_sections:
+- name: abstract
+  pattern: ^(abstract|summary|rezumat|structured abstract)$
+  severity: suggestion
+  message: No Abstract section was found.
+- name: introduction
+  pattern: introduc|background|introducere|context
+  severity: suggestion
+  message: No Introduction section was found.
+- name: conclusion
+  pattern: conclusion|concluzi|final remarks|concluding
+  severity: suggestion
+  message: No Conclusion(s) section was found.
+required_mentions:
+- name: research_question
+  pattern: research question|this (paper|article|study) (argues|examines|investigates|explores|aims)|we (argue|examine|investigate)|întrebarea
+    de cercetare|scopul (acestei|lucrării)
+  severity: minor
+  message: The research question or central argument is not stated explicitly.
+- name: theoretical_framework
+  pattern: theor|framework|concept|cadru(l)? (teoretic|conceptual)|paradigm
+  severity: suggestion
+  message: No theoretical or conceptual framework is identified.
+- name: method
+  pattern: method|approach|data|sources|interview|survey|archiv|case study|metodologi|chestionar
+  severity: suggestion
+  message: The method or sources used are not described.
+reviewer_focus: a clear argument or research question; engagement with the relevant literature and opposing views;
+  whether evidence supports interpretations; definitions of key concepts; overgeneralisation from cases or samples.
+citation_order: any

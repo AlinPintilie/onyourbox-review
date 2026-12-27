@@ -1,0 +1,68 @@
+id: animal-study
+title: Animal research (ARRIVE 2.0)
+description: In vivo animal study reported according to ARRIVE 2.0.
+required_sections:
+- name: abstract
+  pattern: ^(abstract|summary|rezumat|structured abstract)$
+  severity: minor
+  message: No Abstract section was found.
+- name: introduction
+  pattern: introduc|background|introducere|context
+  severity: minor
+  message: No Introduction/Background section was found.
+- name: methods
+  pattern: method|materials|patients|participants|study design|metod|material
+  severity: minor
+  message: No Methods section was found.
+- name: results
+  pattern: result|findings|rezultat
+  severity: minor
+  message: No Results section was found.
+- name: discussion
+  pattern: discussion|discuți|discutii|discuție
+  severity: minor
+  message: No Discussion section was found.
+required_mentions:
+- name: ethics_approval
+  pattern: animal (care|ethics|welfare)|IACUC|approved by|directive 2010/63|ethic(s|al) committee
+  severity: major
+  message: Ethical approval for the animal work is not mentioned (ARRIVE item 17).
+- name: species_strain
+  pattern: \b(mice|mouse|rats?|rabbits?|pigs?|zebrafish|dogs?|sheep|primates?)\b|strain|C57BL|Wistar|Sprague
+  severity: minor
+  message: Species, strain, sex or age of the animals are not described (ARRIVE item 8).
+- name: sample_size
+  pattern: sample size|power (calculation|analysis)|n ?= ?\d+ (per|animals)
+  severity: minor
+  message: The sample size and its justification are not described (ARRIVE item 2).
+- name: randomisation
+  pattern: randomi[sz]
+  severity: minor
+  message: Randomisation to groups is not described (ARRIVE item 4).
+- name: blinding
+  pattern: blind|mask
+  severity: minor
+  message: Blinding of investigators / outcome assessors is not described (ARRIVE item 5).
+- name: housing
+  pattern: housed|housing|light/dark|light[- ]dark cycle|ad libitum
+  severity: suggestion
+  message: Housing and husbandry are not described (ARRIVE item 15).
+- name: statistical_methods
+  pattern: statistic|regression|t-test|chi-square|anova|mann[- ]whitney|confidence interval|\bp ?[<=]
+  severity: minor
+  message: The statistical methods are not described.
+- name: limitations
+  pattern: \blimitation|limitări|limitari|limitele studiului
+  severity: minor
+  message: The limitations are not discussed.
+- name: funding
+  pattern: \bfund(ing|ed)\b|grant|no external (funding|support)|finanțare|finantare
+  severity: minor
+  message: Funding sources (or their absence) are not stated.
+- name: conflicts_of_interest
+  pattern: conflicts? of interest|competing interests?|disclosure|conflict de interese
+  severity: minor
+  message: Conflicts of interest are not declared.
+reviewer_focus: randomisation and blinding; sample size justification; the experimental unit; animals excluded;
+  whether findings in the model are over-extrapolated to humans; sex as a variable.
+citation_order: any

@@ -1,0 +1,267 @@
+{
+ "claim_support": {
+  "version": "3",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "evidence_quote": {
+     "type": "string",
+     "maxLength": 400
+    },
+    "same_topic": {
+     "type": "boolean"
+    },
+    "verdict": {
+     "type": "string",
+     "enum": [
+      "supported",
+      "partially_supported",
+      "not_supported",
+      "contradicted",
+      "not_found",
+      "author_appraisal"
+     ]
+    },
+    "numbers": {
+     "type": "string",
+     "enum": [
+      "consistent",
+      "mismatch",
+      "not_applicable"
+     ]
+    },
+    "number_issue": {
+     "type": "string",
+     "maxLength": 200
+    },
+    "explanation": {
+     "type": "string",
+     "maxLength": 300
+    }
+   },
+   "required": [
+    "evidence_quote",
+    "same_topic",
+    "verdict",
+    "numbers",
+    "number_issue",
+    "explanation"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "uncited_claims": {
+  "version": "1",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "claims": {
+     "type": "array",
+     "maxItems": 3,
+     "items": {
+      "type": "object",
+      "properties": {
+       "sentence": {
+        "type": "string",
+        "maxLength": 600
+       },
+       "reason": {
+        "type": "string",
+        "maxLength": 160
+       }
+      },
+      "required": [
+       "sentence",
+       "reason"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "required": [
+    "claims"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "paraphrase": {
+  "version": "2",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "verdict": {
+     "type": "string",
+     "enum": [
+      "close_paraphrase",
+      "translation",
+      "common_knowledge",
+      "independent"
+     ]
+    },
+    "explanation": {
+     "type": "string",
+     "maxLength": 300
+    }
+   },
+   "required": [
+    "verdict",
+    "explanation"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "editorial": {
+  "version": "2",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "issues": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "span": {
+        "type": "string",
+        "maxLength": 200
+       },
+       "replacement": {
+        "type": "string",
+        "maxLength": 200
+       },
+       "category": {
+        "type": "string",
+        "enum": [
+         "grammar",
+         "spelling",
+         "punctuation",
+         "word_choice",
+         "clarity",
+         "concision",
+         "terminology",
+         "tone"
+        ]
+       },
+       "explanation": {
+        "type": "string",
+        "maxLength": 160
+       }
+      },
+      "required": [
+       "span",
+       "replacement",
+       "category",
+       "explanation"
+      ],
+      "additionalProperties": false
+     },
+     "maxItems": 6
+    }
+   },
+   "required": [
+    "issues"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "section_critique": {
+  "version": "2",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "comments": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "quote": {
+        "type": "string"
+       },
+       "comment": {
+        "type": "string"
+       },
+       "category": {
+        "type": "string",
+        "enum": [
+         "overstatement",
+         "unsupported",
+         "missing_evidence",
+         "logic",
+         "contradiction",
+         "definition",
+         "coverage",
+         "structure",
+         "other"
+        ]
+       },
+       "importance": {
+        "type": "string",
+        "enum": [
+         "major",
+         "minor"
+        ]
+       }
+      },
+      "required": [
+       "quote",
+       "comment",
+       "category",
+       "importance"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "required": [
+    "comments"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "reviewer_report": {
+  "version": "1",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "summary": {
+     "type": "string"
+    },
+    "strengths": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "major_concerns": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "minor_concerns": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "recommendation": {
+     "type": "string",
+     "enum": [
+      "accept",
+      "minor_revision",
+      "major_revision",
+      "reject",
+      "none"
+     ]
+    }
+   },
+   "required": [
+    "summary",
+    "strengths",
+    "major_concerns",
+    "minor_concerns",
+    "recommendation"
+   ],
+   "additionalProperties": false
+  }
+ }
+}

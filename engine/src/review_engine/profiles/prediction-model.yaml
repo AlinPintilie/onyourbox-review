@@ -1,0 +1,78 @@
+id: prediction-model
+title: Prediction model study (TRIPOD+AI)
+description: Development or validation of a diagnostic / prognostic prediction model, including machine-learning
+  models.
+required_sections:
+- name: abstract
+  pattern: ^(abstract|summary|rezumat|structured abstract)$
+  severity: minor
+  message: No Abstract section was found.
+- name: introduction
+  pattern: introduc|background|introducere|context
+  severity: minor
+  message: No Introduction/Background section was found.
+- name: methods
+  pattern: method|materials|patients|participants|study design|metod|material
+  severity: minor
+  message: No Methods section was found.
+- name: results
+  pattern: result|findings|rezultat
+  severity: minor
+  message: No Results section was found.
+- name: discussion
+  pattern: discussion|discuți|discutii|discuție
+  severity: minor
+  message: No Discussion section was found.
+required_mentions:
+- name: outcome_definition
+  pattern: outcome (was )?defined|primary outcome|the outcome
+  severity: minor
+  message: The predicted outcome is not clearly defined (TRIPOD item 6).
+- name: predictors
+  pattern: predictor|feature|candidate variable
+  severity: minor
+  message: The predictors / features are not described (TRIPOD item 7).
+- name: validation
+  pattern: validat|cross[- ]validation|bootstrap|test set|hold[- ]?out|external
+  severity: major
+  message: Model validation (internal/external) is not described (TRIPOD item 10).
+- name: discrimination
+  pattern: AUC|area under|C[- ]statistic|C[- ]index|discrimination
+  severity: minor
+  message: Discrimination is not reported (TRIPOD item 16).
+- name: calibration
+  pattern: calibrat
+  severity: major
+  message: Calibration is not reported (TRIPOD item 16).
+- name: missing_data
+  pattern: missing (data|values)|imputation|complete[- ]case
+  severity: minor
+  message: Handling of missing data is not described (TRIPOD item 9).
+- name: sample_size
+  pattern: sample size|events per (variable|parameter)|\bEPV\b
+  severity: suggestion
+  message: The sample size / events per variable is not justified (TRIPOD item 8).
+- name: ethics_approval
+  pattern: ethic(s|al) (committee|approval|board)|institutional review board|\bIRB\b|approved by|comisia de etic|acordul
+    comisiei
+  severity: minor
+  message: No ethics committee approval is mentioned.
+- name: limitations
+  pattern: \blimitation|limitări|limitari|limitele studiului
+  severity: minor
+  message: The limitations are not discussed.
+- name: funding
+  pattern: \bfund(ing|ed)\b|grant|no external (funding|support)|finanțare|finantare
+  severity: minor
+  message: Funding sources (or their absence) are not stated.
+- name: conflicts_of_interest
+  pattern: conflicts? of interest|competing interests?|disclosure|conflict de interese
+  severity: minor
+  message: Conflicts of interest are not declared.
+severity_overrides:
+  retracted_reference: critical
+  reference_expression_of_concern: major
+reviewer_focus: data leakage between training and test sets; overfitting and small samples; calibration as well
+  as discrimination; external validation; comparison with existing models; clinical usefulness; fairness across
+  subgroups.
+citation_order: any

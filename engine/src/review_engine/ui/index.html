@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tandem Review</title>
+<link rel="stylesheet" href="/ui/style.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brand">Tandem Review</div>
+    <button class="nav" data-view="new"><span class="plus">+</span> New check</button>
+    <nav id="history" class="history"></nav>
+    <div class="side-foot">
+      <button class="nav" data-view="settings">Settings <i id="ai-dot" class="attn" hidden title="AI not set up"></i></button>
+    </div>
+  </aside>
+
+  <main>
+    <!-- new check -->
+    <section id="view-new" class="view form">
+      <h1>Check a paper</h1>
+      <p class="lead">Finds copied passages, citation problems and reference errors. Your paper stays on this computer.</p>
+
+      <div class="card">
+        <div class="field">
+          <label>Paper</label>
+          <button class="filepick" data-pick="paper" id="paper-pick">
+            <span class="fp-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg></span>
+            <span class="fp-text"><b data-empty="Choose a Word or PDF file…"></b><small></small></span>
+            <span class="fp-act">Choose…</span>
+          </button>
+          <input id="paper" class="pathin" placeholder="/path/to/paper.docx" autocomplete="off" spellcheck="false" hidden>
+          <input id="paper-link" class="linkin" placeholder="…or paste a link to the article, a DOI or a PMC id" autocomplete="off" spellcheck="false">
+          <div class="hint" id="paper-link-hint" hidden>The article is downloaded from this link (or its open-access copy from PubMed Central) and checked like a file.</div>
+        </div>
+        <div class="field">
+          <label>Cited articles and web pages <span class="dim">(optional)</span></label>
+          <button class="filepick" data-pick="sources" id="sources-pick">
+            <span class="fp-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 6h6l2 2h10v11H3z"/></svg></span>
+            <span class="fp-text"><b data-empty="Choose a folder…"></b><small></small></span>
+            <span class="fp-act">Choose…</span>
+          </button>
+          <input id="sources" class="pathin" placeholder="/path/to/folder" autocomplete="off" spellcheck="false" hidden>
+          <div class="hint">A folder with the sources you cited: PDFs, Word files, or web pages saved from your browser (File › Save Page As). Missing open-access articles and cited web pages are downloaded automatically.</div>
+        </div>
+        <div class="field">
+          <label for="profile">Type of paper</label>
+          <select id="profile"></select>
+        </div>
+        <div class="field">
+          <label class="switch"><input type="checkbox" id="ai" checked><span></span>Include AI reviewer comments</label>
+          <div class="hint" id="ai-hint"></div>
+        </div>
+
+        <details class="more">
+          <summary>Advanced</summary>
+          <label class="check"><input type="checkbox" id="online" checked> Look up references online
+            <small>Checks DOIs and retractions (Crossref, Europe PMC, doi.org) and downloads missing open-access articles (PubMed Central) and the web pages your references link to, or their Internet Archive copies. Only your reference list is used: each entry's DOI, or the entry's text when it has none. Your paper's text is never sent.</small></label>
+          <div class="field">
+            <label>Your earlier papers <span class="dim">(optional, to check reuse of your own text)</span></label>
+            <button class="filepick small-pick" data-pick="prior" id="prior-pick">
+              <span class="fp-text"><b data-empty="Choose a folder…"></b><small></small></span>
+              <span class="fp-act">Choose…</span>
+            </button>
+            <input id="prior" class="pathin" placeholder="/path/to/folder" autocomplete="off" spellcheck="false" hidden>
+          </div>
+          <label class="check"><input type="checkbox" id="alllib"> Also compare with articles from earlier checks</label>
+          <label class="check"><input type="checkbox" id="nocache"> Ask the AI again instead of reusing earlier answers</label>
+          <label class="check inline">Shortest matching passage to report <input id="minwords" type="number" min="4" max="40" value="8"> words</label>
+        </details>
+
+        <div class="actions">
+          <span id="new-error" class="error"></span>
+          <button id="start" class="btn primary big" disabled>Check paper</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- one check -->
+    <section id="view-run" class="view" hidden>
+      <div class="run-head">
+        <div class="run-titles">
+          <h1 id="run-title">—</h1>
+          <div class="dim small" id="run-sub"></div>
+        </div>
+        <div class="run-actions" id="run-actions" hidden>
+          <button class="btn primary" id="open-annotated">Open in Word with comments</button>
+          <span class="menuwrap">
+            <button class="btn" id="share" aria-haspopup="true" aria-expanded="false">Share…</button>
+            <span class="menu" id="share-menu" hidden>
+              <button id="export-full">Share with open-access articles<small id="export-full-n">Includes the articles whose licence allows sharing</small></button>
+              <button id="export-light">Share report only<small>Small file, easy to email</small></button>
+            </span>
+          </span>
+          <span class="menuwrap">
+            <button class="btn icon" id="more" aria-haspopup="true" aria-expanded="false" title="More">•••</button>
+            <span class="menu right" id="more-menu" hidden>
+              <button id="reveal">Show files in Finder</button>
+              <button id="open-report">Open report in browser</button>
+              <button id="run-again">Check again</button>
+              <hr>
+              <button id="run-delete" class="danger">Delete this check</button>
+            </span>
+          </span>
+        </div>
+      </div>
+      <div id="run-msg" class="toast" hidden></div>
+
+      <div id="run-progress" class="card progress form" hidden>
+        <ol class="steps" id="steps"></ol>
+        <div class="now"><span id="run-now" class="dim small"></span><span id="run-elapsed" class="dim small"></span></div>
+        <div class="actions">
+          <button class="linkbtn" id="log-toggle">Show technical log</button>
+          <button class="btn" id="run-cancel">Stop checking</button>
+        </div>
+        <ol id="run-log" class="log" hidden></ol>
+      </div>
+
+      <div id="run-error" class="card error-card form" hidden>
+        <h2>The check couldn't finish</h2>
+        <p id="err-human"></p>
+        <div class="actions">
+          <button class="linkbtn" id="err-toggle">Show details</button>
+          <button class="btn primary" id="err-again">Try again</button>
+        </div>
+        <pre id="err-raw" hidden></pre>
+      </div>
+
+      <iframe id="report" aria-label="Report" hidden></iframe>
+    </section>
+
+    <!-- settings -->
+    <section id="view-settings" class="view form" hidden>
+      <h1>Settings</h1>
+      <div class="card" id="ai-card">
+        <h2>AI</h2>
+        <p class="dim small">Runs on your computer or your own server. Your paper is never sent to an online AI service.</p>
+        <div id="ai-now" class="ai-now"></div>
+        <p id="ai-msg" class="small error" hidden></p>
+        <div id="ai-rec" class="ai-rec" hidden></div>
+        <div id="ai-dl" class="ai-dl" hidden>
+          <div class="bar"><i id="ai-dl-bar"></i></div>
+          <div class="ai-dl-row"><span id="ai-dl-text" class="small dim"></span><button class="linkbtn" id="ai-dl-cancel">Cancel</button></div>
+        </div>
+        <details class="more" id="ai-other"><summary>Other models</summary><div id="ai-list" class="ai-list"></div></details>
+        <details class="more" id="ai-server"><summary>Use my own AI server</summary>
+          <p class="dim small">For LM Studio, Ollama or another OpenAI-compatible server on this computer or your local network.</p>
+          <div class="field">
+            <label for="llm-url">Server address</label>
+            <input id="llm-url" placeholder="http://localhost:1234/v1" spellcheck="false">
+            <div class="hint">LM Studio: <code>http://localhost:1234/v1</code> · Ollama: <code>http://localhost:11434/v1</code></div>
+            <div class="hint" id="llm-conn"></div>
+          </div>
+          <div class="field"><label for="llm-model">Model</label><select id="llm-model"></select></div>
+          <div class="field"><label for="llm-embed">Meaning-comparison model</label><select id="llm-embed"></select>
+            <div class="hint">Finds paraphrased and translated text. bge-m3 is recommended.</div></div>
+          <div class="field"><label for="llm-tier">Model size</label>
+            <select id="llm-tier"><option value="small">Small (up to 8B)</option><option value="medium">Medium (up to 30B)</option><option value="large">Large</option></select></div>
+          <div class="field"><label for="llm-parallel">Parallel requests</label><input id="llm-parallel" type="number" min="1" max="32">
+            <div class="hint">Match the server's parallel slots.</div></div>
+          <div class="field"><label for="llm-key">API key <span class="dim">(only if your server needs one)</span></label><input id="llm-key" type="password" placeholder="unchanged" autocomplete="off"></div>
+          <div class="field"><label for="llm-embed-url">Separate server for the meaning-comparison model</label><input id="llm-embed-url" placeholder="same as above" spellcheck="false"></div>
+          <div class="field"><label for="llm-ctx">Context budget (tokens)</label><input id="llm-ctx" type="number" min="2048" step="1024"></div>
+          <div class="actions">
+            <span id="llm-msg" class="small"></span>
+            <button class="btn" id="llm-save">Test and use this server</button>
+          </div>
+          <div id="llm-result" class="test-result small" hidden></div>
+        </details>
+      </div>
+      <div class="card row-card">
+        <div><h2>Storage</h2><p class="dim small">Checks and downloaded articles are kept in <code id="home"></code>.</p></div>
+        <button class="btn" id="open-home">Show in Finder</button>
+      </div>
+      <p class="dim small center" id="version"></p>
+    </section>
+  </main>
+</div>
+<script src="/ui/app.js"></script>
+</body>
+</html>

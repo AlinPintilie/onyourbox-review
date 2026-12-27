@@ -1,0 +1,4 @@
+id: generic
+title: Generic scientific paper
+description: Checks that apply to any paper.
+citation_order: any

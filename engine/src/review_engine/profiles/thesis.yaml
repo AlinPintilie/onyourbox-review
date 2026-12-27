@@ -1,0 +1,38 @@
+id: thesis
+title: Thesis (bachelor / master / doctoral)
+description: 'Licență, disertație or doctoral thesis: structure, objectives, methodology, conclusions and bibliography.'
+required_sections:
+- name: introduction
+  pattern: introduc|introducere|motivați|motivatia|argument
+  severity: minor
+  message: No Introduction section was found.
+- name: methodology
+  pattern: method|metodolog|material|design|cercetare
+  severity: minor
+  message: No Methodology / Research section was found.
+- name: conclusion
+  pattern: conclusion|concluzi
+  severity: major
+  message: No Conclusion(s) section was found.
+required_mentions:
+- name: objectives
+  pattern: \b(aim|aims|objective|objectives|purpose|research questions?|hypothes[ie]s)\b|obiectiv|scopul|ipotez|întrebări(le)?
+    de cercetare
+  severity: major
+  message: The objectives / research questions / hypotheses are not stated explicitly.
+- name: own_contribution
+  pattern: contribution|contribuți|contributi|original|novel|propunem|we propose
+  severity: suggestion
+  message: The candidate's own contribution is not stated explicitly.
+- name: limitations
+  pattern: \blimitation|limitări|limitari|limitele
+  severity: minor
+  message: The limitations of the work are not discussed.
+- name: future_work
+  pattern: future (work|research|directions)|direcții viitoare|cercetări viitoare|perspective
+  severity: suggestion
+  message: Future research directions are not discussed.
+reviewer_focus: alignment between objectives, methods and conclusions; whether the literature review is critical
+  rather than descriptive; the candidate's own contribution; whether conclusions are supported by the results; consistency
+  of terminology; proportion of text taken from sources.
+citation_order: any

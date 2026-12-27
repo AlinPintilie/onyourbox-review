@@ -1,0 +1,191 @@
+# Tandem Review
+
+[![tests](../../actions/workflows/tests.yml/badge.svg)](../../actions/workflows/tests.yml)
+[![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
+
+Local, evidence-first review of scientific papers: plagiarism/similarity against the cited sources,
+citation and reference integrity, quotation checks, retraction checks — and, from M2, AI review with a
+local LLM: built into the app, or your own LM Studio / Ollama / llama.cpp server. Nothing about your paper
+leaves your machine; at privacy level 1 only bibliography lookups (DOIs, reference strings) do. See
+[DESIGN.md](DESIGN.md).
+
+**Status: early, under active development.** The deterministic engine and CLI (M1) and the AI layers
+(M2) work; the desktop app (M3) runs from the repository; a self-contained installer (M4) is not done yet.
+
+> **Not a verdict.** The report points to passages worth checking. It does not prove plagiarism or
+> misconduct, and the AI layers can be wrong. Every finding needs a human reading of the paper and the
+> source before any decision is taken.
+
+## What M1 checks
+
+| Check | How |
+| --- | --- |
+| Similarity with source PDFs | winnowing fingerprints + seed-and-extend alignment; identical / near-identical passages ≥ 8 words |
+| Exclusions | bibliography, boilerplate sections (contributions, disclosures…), quoted + cited text, common phrases found in 3+ sources |
+| Copied text vs citation | copied from a cited source without quotes · from a bibliography source not cited there · from a source missing from the bibliography |
+| Self-similarity | `--prior` folder with your earlier works, scored separately |
+| Citations ↔ references | unresolved citations, never-cited references, citation order (Vancouver/AMA), duplicate references |
+| Quotations | quoted text verified verbatim against the cited source PDF; quotations without citation |
+| Reference registry (privacy 1) | DOI resolves, title/year match, **retractions and expressions of concern** (Crossref + Retraction Watch, Europe PMC) |
+| Sources | PDFs matched to references by DOI or title; `--fetch-missing` downloads open-access PDFs (PMC open-data bucket) |
+| Numbers | figures in the abstract that the body does not contain |
+| Profile rules | required sections / mentions (e.g. narrative review: aim, search approach, limitations) |
+
+## What the AI layers add (M2, optional)
+
+| Layer | Check | Guard rails |
+| --- | --- | --- |
+| L2 | Triage of every copied passage: needs quotation marks / missing citation / standard wording | can lower a severity, never the similarity score |
+| L3 | Does the cited source support the sentence? (supported, partially, not supported, contradicted, not found) incl. numbers | evidence quote must be found verbatim in the source |
+| L3 | Factual statements without a citation | the sentence must exist; a citation in it or the next sentence suppresses it |
+| L3 | Close paraphrase and **translation** of sources (EN↔RO…) | multilingual embeddings find candidates, the LLM classifies |
+| L4 | Language: grammar, spelling, clarity, terminology — in the paper's language | the span must exist in the paragraph |
+| L4 | Reviewer comments per section and a draft reviewer report | built only from verified findings |
+
+Output in the paper's own format: `paper.reviewed.docx` with Word comments (or `paper.reviewed.pdf`
+with highlights), next to `report.html`.
+
+### AI models
+
+**Built in (default in the app).** Settings recommends a model for the computer's memory (8 GB: Qwen 3.5
+4B, 16 GB: Qwen 3.5 9B, 32 GB+: Gemma 4 26B; below 8 GB the checks run without AI), uses it in place when
+LM Studio or Ollama already has it, or downloads it once from Hugging Face (2.7–17 GB, checked by sha256)
+together with the bge-m3 embedding model (0.6 GB). The app starts llama.cpp's `llama-server` for each
+review and stops it afterwards. How the models were chosen: [DESIGN.md §17d](DESIGN.md).
+
+**Your own server.** Any OpenAI-compatible server works (LM Studio, Ollama, llama.cpp server, vLLM). Load a chat model
+(e.g. Gemma 4 26B, Qwen 3 14B/27B; ≥ 4B for the small tier) and, recommended, a multilingual embedding
+model (`bge-m3`), then:
+
+```bash
+engine/.venv/bin/tandem-review llm setup --url http://localhost:1234/v1   # detects, tests and saves the models
+engine/.venv/bin/tandem-review llm test
+```
+
+Without an embedding model the paraphrase/translation check is skipped and source search is lexical
+only. `--no-ai` runs the deterministic checks only. AI answers are cached per model fingerprint and
+prompt version, so a re-run gives the same report.
+
+## Install (development)
+
+```bash
+cd engine
+python3.12 -m venv .venv
+.venv/bin/pip install -e '.[dev]'
+```
+
+## Use
+
+```bash
+engine/.venv/bin/tandem-review check my-paper.docx \
+  --sources ./my-sources \           # PDFs of the cited works (any file names)
+  --profile medical-narrative-review \
+  --fetch-missing \                  # download open-access PDFs of missing sources
+  -o ./review
+open review/report.html
+```
+
+Options: `--privacy 0` (fully offline), `--prior DIR` (your earlier works), `--all-library` (compare
+against every source ever indexed), `--min-words N`. Sources are indexed once into
+`~/.tandem-review/library` and reused.
+
+Output: `report.html` (self-contained) and `run.json` (everything, incl. run manifest and network log).
+Same input + same configuration ⇒ identical results.
+
+## Desktop app (M3)
+
+The app is a thin Tauri window around the same engine: the engine runs `tandem-review serve` on
+127.0.0.1 (free port, per-session token) and serves the UI; the window shows it. It is kept deliberately
+simple: **Check a paper** (paper, optional folder of cited PDFs, type of paper, AI on/off; everything else under
+*Advanced*), a step-by-step progress view, and the result with one main action (**Open in Word with
+comments**), **Share…** (a .zip for colleagues) and a small menu for the rest. The report opens on a
+**Summary** that says what to fix first (findings grouped as *Fix*, *Check*, *Optional*; language suggestions
+hidden until asked for), then **Paper** (the text with highlights and Previous / Next), **Reviewer comments**
+and **Sources**. Settings holds the local AI connection. Checks are kept in `~/.tandem-review/runs/`.
+
+Without building anything, the same UI runs in your browser:
+
+```bash
+engine/.venv/bin/tandem-review serve --open
+```
+
+Build the desktop app (macOS only for now; needs Rust: https://rustup.rs, and Node for the Tauri CLI):
+
+```bash
+cd app
+npm install
+npm run dev        # development window, uses engine/.venv
+npm run build      # Tandem Review.app + .dmg in src-tauri/target/release/bundle/
+```
+
+Both first run `scripts/fetch-llama.sh`, which puts a pinned, checksum-verified llama.cpp release
+(`llama-server`, MIT) into `src-tauri/resources/llama/` for the built-in AI. When running the engine from
+the repository, `llama-server` is taken from `TANDEM_REVIEW_LLAMA_SERVER` or the `PATH`
+(`brew install llama.cpp`).
+
+The development build starts the engine from `engine/.venv`; set `TANDEM_REVIEW_ENGINE` to use another
+`tandem-review` executable. A self-contained bundle (engine frozen with PyInstaller) is part of M4.
+
+## Evaluation
+
+```bash
+./eval/run_eval.sh          # downloads an open-access PMC review, injects 11 known problems, scores
+```
+
+Current result on PMC11646158 (Cureus narrative review, 71 references, 45 open-access sources):
+**11/11 injected problems found, 0 unexpected findings**. On the unmodified paper the engine also
+points out that Crossref links reference [29] to an expression of concern (2020).
+
+Citation linking (34 CC BY PMC papers, JATS links as ground truth; needs ~330 MB in `eval/data/`):
+
+```bash
+cd eval && ../engine/.venv/bin/python citations.py fetch
+../engine/.venv/bin/python citations.py score [--docx]        # rules: DOCX recall 0.985, PDF 0.917
+../engine/.venv/bin/python citations.py perturb --ai          # misspelt names / wrong years, AI on port 8091
+```
+
+The AI task `citations` (on by default when a model is set) links only the citations the rules could not.
+
+A paper can also be checked from a link: `tandem-review check https://doi.org/10.1371/journal.pone.0285815`
+(or paste the link in the app). The article's PDF, or its open-access copy from PubMed Central, is downloaded.
+
+Sources can be PDFs, Word files or web pages saved from the browser (.html). With "Look up references online",
+the web pages cited in the reference list are downloaded too (or their Internet Archive copy when the link
+is dead), and dead links are reported.
+
+Tests: `cd engine && .venv/bin/python -m pytest`.
+
+## Privacy
+
+The paper is read and checked on your computer. Its text is never sent anywhere. The services the app
+contacts, and what each receives:
+
+| Service | When | What it receives |
+| --- | --- | --- |
+| Crossref (api.crossref.org) | privacy level 1 (default) | DOIs and reference strings from the reference list |
+| Europe PMC (ebi.ac.uk) | privacy level 1 | DOIs from the reference list |
+| doi.org | privacy level 1 | DOIs, to check they are registered |
+| PMC open-access bucket (pmc-oa-opendata.s3.amazonaws.com) | "download missing sources" | PMC ids of open-access cited articles |
+| Hugging Face (huggingface.co) | only when you click Download in Settings | the request for a model file |
+| your own AI server | only if you set one up | the paper's text, to that server only |
+
+`--privacy 0` turns every review-time network call off. Every request of a review is listed in `run.json`.
+An optional contact e-mail (`--contact-email`), if you give one, is sent to Crossref as its "polite pool" contact.
+
+**Sharing.** "Share with open-access articles" includes only articles the app downloaded under an open
+licence (Creative Commons or public domain); your own PDFs and all other sources are listed by DOI, never
+copied into the archive. The archive does contain your paper and the report: share it only with people
+allowed to read them.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), the [Code of Conduct](CODE_OF_CONDUCT.md) and, for
+vulnerabilities, [SECURITY.md](SECURITY.md). Please never attach unpublished manuscripts or publisher
+PDFs to issues; use open-access papers to reproduce problems.
+
+## Licence
+
+[Apache-2.0](LICENSE). Dependencies are under licences compatible with Apache-2.0 (MIT, BSD, Apache-2.0, ISC, MPL-2.0, Unicode-3.0): python-docx,
+pypdfium2 (PDFium), pypdf, RapidFuzz, snowballstemmer, httpx, Jinja2, Pydantic, PyYAML, Typer, NumPy,
+and Tauri for the desktop shell. Retraction data comes from Crossref (Retraction Watch database) and
+Europe PMC at run time; nothing from those services is redistributed here.

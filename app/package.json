@@ -1,0 +1,16 @@
+{
+  "name": "tandem-review-app",
+  "private": true,
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "scripts": {
+    "tauri": "tauri",
+    "fetch-llama": "bash scripts/fetch-llama.sh",
+    "dev": "npm run fetch-llama && tauri dev",
+    "build": "npm run fetch-llama && tauri build",
+    "icons": "tauri icon icon-source.png"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.5"
+  }
+}

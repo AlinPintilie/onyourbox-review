@@ -1,0 +1,73 @@
+id: diagnostic-accuracy
+title: Diagnostic accuracy study (STARD)
+description: Study of a diagnostic test's accuracy reported according to STARD 2015.
+required_sections:
+- name: abstract
+  pattern: ^(abstract|summary|rezumat|structured abstract)$
+  severity: minor
+  message: No Abstract section was found.
+- name: introduction
+  pattern: introduc|background|introducere|context
+  severity: minor
+  message: No Introduction/Background section was found.
+- name: methods
+  pattern: method|materials|patients|participants|study design|metod|material
+  severity: minor
+  message: No Methods section was found.
+- name: results
+  pattern: result|findings|rezultat
+  severity: minor
+  message: No Results section was found.
+- name: discussion
+  pattern: discussion|discuți|discutii|discuție
+  severity: minor
+  message: No Discussion section was found.
+required_mentions:
+- name: reference_standard
+  pattern: reference standard|gold standard
+  severity: major
+  message: The reference standard is not identified (STARD item 11).
+- name: accuracy_measures
+  pattern: sensitivity|specificity|AUC|area under|ROC|predictive value|likelihood ratio
+  severity: major
+  message: Diagnostic accuracy measures are not reported (STARD item 24).
+- name: blinding
+  pattern: blind(ed)? to|without knowledge of|masked
+  severity: minor
+  message: Whether readers were blinded to the reference standard is not stated (STARD item 13).
+- name: thresholds
+  pattern: cut[- ]?off|threshold|positivity criteri
+  severity: minor
+  message: Test positivity thresholds are not described (STARD item 12).
+- name: flow_diagram
+  pattern: STARD|flow (diagram|chart)
+  severity: suggestion
+  message: No participant flow diagram was found (STARD item 19).
+- name: confidence_intervals
+  pattern: confidence interval|95\s?%\s?CI|\bCI\b
+  severity: minor
+  message: Accuracy estimates without confidence intervals (STARD item 24).
+- name: ethics_approval
+  pattern: ethic(s|al) (committee|approval|board)|institutional review board|\bIRB\b|approved by|comisia de etic|acordul
+    comisiei
+  severity: minor
+  message: No ethics committee approval is mentioned.
+- name: limitations
+  pattern: \blimitation|limitări|limitari|limitele studiului
+  severity: minor
+  message: The limitations are not discussed.
+- name: funding
+  pattern: \bfund(ing|ed)\b|grant|no external (funding|support)|finanțare|finantare
+  severity: minor
+  message: Funding sources (or their absence) are not stated.
+- name: conflicts_of_interest
+  pattern: conflicts? of interest|competing interests?|disclosure|conflict de interese
+  severity: minor
+  message: Conflicts of interest are not declared.
+severity_overrides:
+  retracted_reference: critical
+  reference_expression_of_concern: major
+reviewer_focus: spectrum of patients (case-control designs inflate accuracy); the reference standard and whether
+  all patients received it; blinding of test readers; how thresholds were chosen (data-driven thresholds overestimate
+  accuracy); confidence intervals.
+citation_order: any

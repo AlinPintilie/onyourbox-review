@@ -1,0 +1,47 @@
+id: case-report
+title: Case report / case series (CARE)
+description: Clinical case report or case series reported according to the CARE guideline.
+required_sections:
+- name: abstract
+  pattern: ^(abstract|summary|rezumat|structured abstract)$
+  severity: minor
+  message: No Abstract section was found.
+- name: introduction
+  pattern: introduc|background|introducere|context
+  severity: suggestion
+  message: No Introduction section was found.
+- name: case
+  pattern: case (presentation|report|description|history)|patient information|prezentare(a)? caz
+  severity: minor
+  message: No Case presentation section was found.
+- name: discussion
+  pattern: discussion|discuți|discutii|discuție
+  severity: minor
+  message: No Discussion section was found.
+required_mentions:
+- name: consent
+  pattern: consent|consimțământ|consimtamant
+  severity: major
+  message: Patient consent for publication is not mentioned (CARE item 13).
+- name: timeline
+  pattern: timeline|day \d+|on admission|follow[- ]up|months? later|weeks? later
+  severity: minor
+  message: The timeline of the case is not clear (CARE item 7).
+- name: diagnostics
+  pattern: diagnos
+  severity: minor
+  message: The diagnostic assessment is not described (CARE item 8).
+- name: outcome
+  pattern: follow[- ]up|outcome|discharged|recovered|died|evoluți
+  severity: minor
+  message: Follow-up and outcome are not described (CARE item 10).
+- name: patient_perspective
+  pattern: patient('s)? perspective|the patient (reported|stated|said)
+  severity: suggestion
+  message: The patient's perspective is not included (CARE item 12).
+severity_overrides:
+  retracted_reference: critical
+  reference_expression_of_concern: major
+reviewer_focus: what is new or instructive about the case; whether the diagnosis is well supported; alternative
+  diagnoses considered; causal claims from a single case; de-identification; whether the literature review is balanced.
+citation_order: any

@@ -1,0 +1,66 @@
+id: qualitative-study
+title: Qualitative study (COREQ / SRQR)
+description: Interview, focus-group or other qualitative research reported according to COREQ / SRQR.
+required_sections:
+- name: abstract
+  pattern: ^(abstract|summary|rezumat|structured abstract)$
+  severity: minor
+  message: No Abstract section was found.
+- name: introduction
+  pattern: introduc|background|introducere|context
+  severity: minor
+  message: No Introduction/Background section was found.
+- name: methods
+  pattern: method|materials|patients|participants|study design|metod|material
+  severity: minor
+  message: No Methods section was found.
+- name: results
+  pattern: result|findings|rezultat
+  severity: minor
+  message: No Results section was found.
+- name: discussion
+  pattern: discussion|discuți|discutii|discuție
+  severity: minor
+  message: No Discussion section was found.
+required_mentions:
+- name: data_collection
+  pattern: interview|focus group|observation|interviu|ethnograph
+  severity: minor
+  message: The data-collection method is not described (COREQ items 9-18).
+- name: sampling
+  pattern: purposive|snowball|theoretical sampling|convenience sampl|recruit
+  severity: minor
+  message: The sampling strategy is not described (COREQ item 10).
+- name: analysis_approach
+  pattern: thematic analysis|grounded theory|content analysis|phenomenolog|framework analysis|IPA|Braun
+  severity: minor
+  message: The analysis approach is not named (COREQ item 27).
+- name: saturation
+  pattern: saturation
+  severity: suggestion
+  message: Data saturation (or the rationale for sample size) is not discussed (COREQ item 22).
+- name: reflexivity
+  pattern: reflexiv|positionality|researcher('s)? (role|background)
+  severity: suggestion
+  message: Researcher reflexivity is not addressed (COREQ items 1-8).
+- name: coding
+  pattern: cod(ed|ing)|codebook|NVivo|ATLAS\.ti|MAXQDA
+  severity: minor
+  message: The coding process is not described (COREQ item 24).
+- name: ethics_approval
+  pattern: ethic(s|al) (committee|approval|board)|institutional review board|\bIRB\b|approved by|comisia de etic|acordul
+    comisiei
+  severity: minor
+  message: No ethics committee approval is mentioned.
+- name: informed_consent
+  pattern: informed consent|consent was (obtained|waived)|consimțământ|consimtamant
+  severity: minor
+  message: Informed consent (or its waiver) is not mentioned.
+- name: limitations
+  pattern: \blimitation|limitări|limitari|limitele studiului
+  severity: minor
+  message: The limitations are not discussed.
+reviewer_focus: fit between question and method; sampling and saturation; how themes were derived; whether quotes
+  support the themes; reflexivity; transferability rather than statistical generalisation; quantitative claims ("most
+  participants") from small samples.
+citation_order: any
