@@ -93,6 +93,8 @@ def review(o: ReviewOptions, out: Path, progress: Callable[[str], None] = lambda
     out.mkdir(parents=True, exist_ok=True)
     (out / "run.json").write_text(result.model_dump_json(indent=2), encoding="utf-8")
     report = write_report(result, out / "report.html", cfg.library_dir)
+    from .review.researcher import researcher_view
+    result, _ = researcher_view(result, cfg.library_dir)
     progress("Writing the annotated copy")
     try:
         ann = write_annotated(result.document, result.findings, out)

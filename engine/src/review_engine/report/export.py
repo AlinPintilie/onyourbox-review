@@ -58,7 +58,8 @@ def export_run(run_dir: Path, library_dir: Path | None = None, include_sources: 
     result = RunResult.model_validate_json((run_dir / "run.json").read_text(encoding="utf-8"))
     files = Path(library_dir or default_home() / "library") / "files"
     stem = Path(result.document.path).stem
-    annotated = next((p for p in sorted(run_dir.glob("*.reviewed.*")) if p.suffix in (".docx", ".pdf")), None)
+    comments = run_dir / "author-view" if (run_dir / "author-view" / "summary.json").exists() else run_dir
+    annotated = next((p for p in sorted(comments.glob("*.reviewed.*")) if p.suffix in (".docx", ".pdf")), None)
     have = _listed(result, files)
     pdfs = [s for s in have if shareable(s) and (files / f"{s['sha']}.pdf").is_file()] if include_sources else []
     linked = [s for s in have if s not in pdfs] if include_sources else []

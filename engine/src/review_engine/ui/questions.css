@@ -1,0 +1,8 @@
+[data-question]:not(:empty) { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; overflow-wrap: anywhere; }
+[data-question] strong { display: block; margin-bottom: 5px; }
+[data-question] .btn { font-size: 13px; margin: 4px 5px 0 0; padding: 5px 9px; }
+[data-question] textarea { display: block; width: 100%; padding: 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: inherit; font: inherit; resize: vertical; }
+[data-question] del, [data-question] ins { display: block; margin: 6px 0; padding: 7px; border-radius: 5px; white-space: pre-wrap; }
+[data-question] del { background: rgba(235,65,58,.12); }
+[data-question] ins { background: rgba(48,180,90,.16); text-decoration: none; }
+[data-question] .btn[data-choice=save], [data-question] .btn[data-choice=apply] { background: #1265c5; color: white; }

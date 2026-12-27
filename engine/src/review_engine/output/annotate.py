@@ -30,13 +30,23 @@ def _comment_text(f: Finding) -> str:
     lines = [f"[{f.severity.value.upper()}] {f.title}", f.message.strip()]
     if f.suggestion:
         lines.append(f"Suggestion: {f.suggestion}")
+    if f.kind == "editorial" and (check := f.data.get("verification")):
+        lines.append(f"{check['status'].capitalize()} — {check['reason']}")
+        for item in check.get("alternatives", [check]):
+            if item.get("label"):
+                page = f", p. {item['page']}" if item.get("page") else ""
+                lines.append(f"{item['label']}{page}")
+                if item.get("quote"):
+                    lines.append(f"“{_clip(item['quote'], 300)}”")
+                if item.get("url"):
+                    lines.append(item["url"])
     if f.ai and f.ai.get("explanation") and f.origin != "ai":
         lines.append(f"AI assessment: {f.ai['explanation']}")
     if f.evidence and f.evidence[0].text and f.kind not in ("editorial",):
         ev = f.evidence[0]
         page = f", p. {ev.page}" if ev.page else ""
         lines.append(f"Source ({ev.label}{page}): “{_clip(ev.text, 300)}”")
-    tag = f"{who}, {f.layer}" + (f", confidence {f.confidence:.0%}" if f.origin == "ai" else "")
+    tag = f"{who}, {f.layer}" + (f", confidence {f.confidence:.0%}" if f.origin == "ai" and f.kind != "editorial" else "")
     lines.append(f"— tandem-review ({tag}) #{f.id}")
     return "\n".join(x for x in lines if x)
 

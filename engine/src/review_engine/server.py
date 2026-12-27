@@ -95,6 +95,9 @@ class Runs:
                 continue
             if r.status in ("queued", "running"):  # the app was closed during the run
                 r.status, r.error = "failed", "Interrupted (the app was closed during the review)."
+            view = r.dir / "author-view" / "summary.json"
+            if r.summary and view.is_file():
+                r.summary.update(json.loads(view.read_bytes()))
             if r.summary and "groups" not in r.summary and (r.dir / "run.json").is_file():
                 try:  # checks made before the Fix / Check / Optional grouping: count once from run.json
                     from .report.labels import group_counts
@@ -386,7 +389,7 @@ def make_handler(app: App):
                 return self.err(404, "not found")
             f = r.dir / name
             if name == "report.html":
-                _refresh_report(r.dir)
+                _refresh_report(r.dir, Path(r.options.library) if r.options.library else None)
             if not f.is_file():
                 return self.err(404, "not found")
             ctype = mimetypes.guess_type(name)[0] or "application/octet-stream"
@@ -510,6 +513,31 @@ def make_handler(app: App):
                     return self.json(r.to_dict(log=True))
                 if method == "DELETE":
                     return self.json({"ok": app.runs.delete(r.id)})
+            if len(seg) == 2 and seg[1] == "manuscript" and method == "GET":
+                if r.status != "done":
+                    return self.err(400, "The review is not finished.")
+                from .report.editorial import editorial_context
+                from .report.labels import finding_filters, review_filters
+                from .review.researcher import saved_view
+
+                result = saved_view(r.dir)
+                findings = [dict(f.model_dump(mode="json"), filters=keys)
+                            for f in result.findings if (keys := finding_filters(f))]
+                return self.json({"document": result.document.model_dump(mode="json"),
+                                  "findings": findings, "filters": review_filters(result.findings),
+                                  "references": result.references, "context": editorial_context(result)})
+            if len(seg) == 2 and seg[1] == "revisions" and method in ("GET", "POST"):
+                if r.status != "done":
+                    return self.err(400, "The review is not finished.")
+                from .output.revisions import revisions
+
+                request = self.body() if method == "POST" else None
+                if request and request.get("action") in ("accept", "answer"):
+                    from .review.researcher import saved_view
+
+                    if not any(f.id == request.get("id") for f in saved_view(r.dir).findings):
+                        return self.err(400, "This suggestion has been withdrawn.")
+                return self.json(revisions(r.dir, request))
             if len(seg) == 2 and seg[1] == "export" and method in ("GET", "POST"):
                 if r.status != "done" or not (r.dir / "run.json").is_file():
                     return self.err(400, "The review is not finished.")
@@ -636,7 +664,7 @@ def _llm_from(b: dict) -> LLMConfig:
     return LLMConfig.model_validate(data)
 
 
-def _refresh_report(run_dir: Path) -> None:
+def _refresh_report(run_dir: Path, library_dir: Path | None = None) -> None:
     """Re-render a stored report when the report code is newer, so past checks get the current layout."""
     from .report import html as report_html
 
@@ -652,7 +680,8 @@ def _refresh_report(run_dir: Path) -> None:
 
         result = RunResult.model_validate_json(data.read_text(encoding="utf-8"))
         tmp = run_dir / "report.html.part"
-        report_html.write_report(result, tmp)
+        state = run_dir / "accepted.json"
+        report_html.write_report(result, tmp, library_dir, accepted=json.loads(state.read_bytes()) if state.exists() else [])
         tmp.replace(report)
     except Exception:  # noqa: BLE001 - an old run that no longer parses keeps its original report
         return

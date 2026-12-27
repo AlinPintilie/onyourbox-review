@@ -6,6 +6,7 @@
 <title>Review · {{ doc.title or file_name }}</title>
 <script>if (window.top !== window) document.documentElement.classList.add('embed');</script>
 <style>
+[hidden]{display:none!important}
 :root{
   --bg:#f5f5f7; --panel:#fff; --ink:#1d1d1f; --muted:#6e6e73; --line:rgba(0,0,0,.09); --soft:rgba(0,0,0,.04);
   --accent:#0071e3; --fix:#d70015; --check:#b86e00; --optional:#8e8e93; --language:#5e7ce2; --ok:#248a3d;
@@ -38,14 +39,14 @@ h3{font-size:15px;font-weight:600;margin:0 0 8px}
 
 /* summary */
 .verdict-line{font-size:21px;font-weight:600;letter-spacing:-.01em;margin:4px 0 18px;line-height:1.35}
-.counters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.counters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:12px}
 .counter{all:unset;box-sizing:border-box;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:2px;opacity:.55;transition:opacity .15s,border-color .15s}
 .counter[aria-pressed=true]{opacity:1;border-color:var(--c)}
 .counter b{font-size:28px;font-weight:700;letter-spacing:-.02em;color:var(--c);line-height:1.1}
 .counter span{font-weight:600}
 .counter small{color:var(--muted);font-size:12.5px}
 .counter:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 35%,transparent)}
-.g-fix{--c:var(--fix)} .g-check{--c:var(--check)} .g-optional{--c:var(--optional)} .g-language{--c:var(--language)}
+.g-fix{--c:var(--fix)} .g-check{--c:var(--check)} .g-optional{--c:var(--optional)} .g-language{--c:var(--language)} .g-questions{--c:#a163e5}
 .langbox{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;color:var(--muted);cursor:pointer;user-select:none}
 .langbox input{margin:0;accent-color:var(--accent)}
 .listbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 10px;flex-wrap:wrap}
@@ -63,6 +64,13 @@ details.how{margin:8px 0 0;font-size:13px;color:var(--muted)} details.how summar
 .cat{font-weight:600;color:var(--c)}
 .finding h4{margin:4px 0 2px;font-size:15px;font-weight:600}
 .finding .msg{font-size:14px}
+.btn[data-edit]{margin-top:10px;background:#1563c5;color:white}
+#tab-paper .applied{background:#c9efd8;color:#10442a;text-decoration:none}
+.basis{margin-top:10px;font-size:13px;border-left:3px solid var(--warn-line);padding:8px 10px;background:var(--warn-bg);border-radius:5px}
+.basis.verified{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 9%,transparent)}
+.basis.contradicted{border-color:var(--fix);background:color-mix(in srgb,var(--fix) 9%,transparent)}
+.basis blockquote{margin:5px 0;font-size:13px;font-style:italic;overflow-wrap:anywhere}
+.basis div{margin-top:6px;overflow-wrap:anywhere}
 .finding .sugg{font-size:14px;color:var(--muted);margin-top:4px}
 .finding .jump{margin-left:auto;font-size:13px}
 .aibox{margin-top:6px;font-size:13.5px;color:var(--muted)}
@@ -74,8 +82,9 @@ details.how{margin:8px 0 0;font-size:13px;color:var(--muted)} details.how summar
 .more{all:unset;cursor:pointer;color:var(--accent);font-size:14px;padding:6px 0}
 
 /* segmented filter (paper tab) */
-.seg{display:inline-flex;background:var(--soft);border-radius:9px;padding:2px;gap:2px}
+.seg{display:inline-flex;flex-wrap:wrap;background:var(--soft);border-radius:9px;padding:2px;gap:2px}
 .seg button{all:unset;cursor:pointer;padding:4px 12px;border-radius:7px;font-size:13px;font-weight:500;color:var(--muted);display:inline-flex;gap:6px;align-items:center}
+.seg button:focus-visible{outline:2px solid var(--accent)}
 .seg button[aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
 .seg button i{width:7px;height:7px;border-radius:50%;background:var(--c)}
 .docbar{position:sticky;top:var(--hdr,60px);z-index:4;background:var(--bg);padding:10px 0;margin:-10px 0 12px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line)}
@@ -156,23 +165,55 @@ details.tech{margin-top:32px} details.tech > summary{cursor:pointer;color:var(--
 <body>
 {% macro fcard(f) -%}
 {% set g = group_of(f.kind, f.severity.value) %}
-<div class="finding g-{{ g }}" id="f-{{ f.id }}" data-g="{{ g }}">
-  <div class="row"><span class="dot"></span><span class="cat">{{ group_names[g] }} · {{ category_of(f.kind) }}</span>
+<div class="finding g-{{ g }}{% if f.data.warning or f.data.question %} open{% endif %}" id="f-{{ f.id }}" data-g="{{ g }}">
+  <div class="row"><span class="dot"></span><span class="cat">{{ group_names[g] }}{% if category_of(f.kind) != group_names[g] %} · {{ category_of(f.kind) }}{% endif %}</span>
     {% if f.origin == 'ai' %}<span>AI{% if f.confidence < 0.6 %}, unsure{% endif %}</span>{% endif %}
     {% if f.location %}<a class="jump" href="#{{ f.location.paragraph_id }}" data-goto="{{ f.id }}">Show in paper{% if f.location.page %} (p.{{ f.location.page }}){% endif %}</a>
     {% elif f.reference_index in ref_para %}<a class="jump" href="#{{ ref_para[f.reference_index] }}" data-goto="{{ f.id }}">Show in reference list</a>{% endif %}
   </div>
   {% set extra = f.evidence|selectattr('text')|list or (f.ai and f.origin != 'ai') or (f.location and f.location.text and not f.kind.startswith('similarity') and f.kind != 'self_similarity') %}
+  {% if f.data.question %}<div class="small dim">Question for the author</div>{% endif %}
+  {% if f.data.warning %}<strong class="bad">Check against the source</strong>{% endif %}
   <h4>{{ f.title }}</h4>
-  <div class="msg">{{ f.message }}</div>
+  {% if f.data.question %}<div class="quote loc">{{ f.location.text }}</div>
+  <div data-question="{{ f.id }}" data-original="{{ f.location.text }}" data-format="{{ doc.format }}"></div>
+  <details class="how"><summary>Why this question?{% if f.evidence %} · {{ f.evidence[0].label }}{% endif %}</summary>
+  <div class="msg">AI assessment · {{ f.message }}</div>
+  {% else %}<div class="msg">{{ f.message }}</div>{% endif %}
   {% if f.suggestion %}<div class="sugg">→ {{ f.suggestion }}</div>{% endif %}
-  {% if extra %}<button class="toggle">Show evidence</button>{% endif %}
+  {% if f.kind == 'editorial' %}
+  {% set check = f.data.verification %}
+  {% if f.data.display == 'verified' %}
+  <div class="basis verified"><strong>Verified</strong> · {{ check.reason }}
+    {% if check.label %}<div>{% if check.url %}<a href="{{ check.url }}" target="_blank" rel="noopener noreferrer">{{ check.label }} ↗</a>{% else %}{{ check.label }}{% endif %}
+    {% if check.page %} · p. {{ check.page }}{% endif %}
+    {% if check.sha in pdfs %}<a class="srcpdf" data-sha="{{ check.sha }}" data-page="{{ check.page or 1 }}" href="{{ pdf_base }}/{{ check.sha }}.pdf#page={{ check.page or 1 }}" target="_blank" rel="noopener">PDF ↗</a>{% endif %}</div>{% endif %}
+    {% if check.quote %}<blockquote>{{ check.quote }}</blockquote>{% endif %}
+    {% set links = editorial_refs.get(f.location.paragraph_id, []) if f.location else [] %}
+    {% if links %}<details class="how"><summary>Paragraph references · context only</summary>
+      {% for ref in links %}<div>{{ ref.label }} {% if ref.link %}<a href="{{ ref.link }}" target="_blank" rel="noopener noreferrer">{{ ref.title }} ↗</a>{% else %}{{ ref.title }}{% endif %}</div>{% endfor %}
+    </details>{% endif %}
+  </div>
+  {% elif f.data.display == 'style' %}
+  <details class="how"><summary>Why is this optional?</summary>
+  {% for item in check.alternatives %}<p><a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">{{ item.label }} ↗</a><br>{{ item.summary or item.quote }}</p>{% endfor %}
+  </details>
+  {% endif %}
+  {% if doc.format == 'docx' and f.location and f.data.replacement %}
+  <button class="btn" hidden data-edit="{{ f.id }}" data-withdrawn="{{ 'true' if f.data.display == 'previous' else 'false' }}" data-new="{{ f.data.replacement }}">Accept change</button>
+  {% endif %}
+  {% endif %}
+  {% if f.data.question or f.data.warning %}
+  {% if f.evidence %}<div class="small dim">{{ 'Source passage' if f.ai and f.ai.evidence_verified else 'Related passage · context only' }}</div>{% endif %}
+  {% endif %}
+  {% if extra and not f.data.question %}<button class="toggle">{{ 'Hide evidence' if f.data.warning or f.data.question else 'Show evidence' }}</button>{% endif %}
   {% if f.ai and f.origin != 'ai' %}<div class="aibox">AI note: {{ f.ai.explanation }}{% if f.ai.severity_before %} (priority lowered; the matching-text score is unchanged){% endif %}</div>{% endif %}
-  {% if f.location and f.location.text and not f.kind.startswith('similarity') and f.kind != 'self_similarity' %}<div class="quote loc">{{ f.location.text[:600] }}</div>{% endif %}
+  {% if not f.data.question and f.location and f.location.text and not f.kind.startswith('similarity') and f.kind != 'self_similarity' %}<div class="quote loc">{{ f.location.text[:600] }}</div>{% endif %}
   {% for e in f.evidence %}{% if e.text %}
   <div class="ev">{{ e.label }}{% if e.page %}, p.{{ e.page }}{% endif %}{% if e.source_id in pdfs %} <a class="srcpdf" target="_blank" rel="noopener" data-sha="{{ e.source_id }}" data-page="{{ e.page or 1 }}" href="{{ pdf_base }}/{{ e.source_id }}.pdf#page={{ e.page or 1 }}">Open source ↗</a>{% elif e.source_id in weburl %} <a class="srcweb" target="_blank" rel="noopener" href="{{ weburl[e.source_id] }}">Open page ↗</a>{% endif %}</div>
   <div class="quote">{{ e.text[:900] }}</div>
   {% endif %}{% endfor %}
+  {% if f.data.question %}</details>{% endif %}
 </div>
 {%- endmacro %}
 {% set nfix, ncheck, nopt = groups.fix, groups.check, groups.optional %}
@@ -201,14 +242,13 @@ details.tech{margin-top:32px} details.tech > summary{cursor:pointer;color:var(--
   </p>
 
   <div class="counters">
-    {% for g, n in [('fix', nfix), ('check', ncheck), ('optional', nopt)] %}
-    <button class="counter g-{{ g }}" data-g="{{ g }}" aria-pressed="false"><b>{{ n }}</b><span>{{ group_names[g] }}</span><small>{{ group_help[g] }}</small></button>
+    {% for g, option in filters.items() %}
+    <button class="counter g-{{ g }}" data-g="{{ g }}" aria-pressed="false"><b>{{ option.count }}</b><span>{{ option.label }}</span><small>{{ group_help[g] }}</small></button>
     {% endfor %}
   </div>
 
   <div class="listbar">
     <h2>Findings</h2>
-    {% if ed_count %}<label class="langbox"><input type="checkbox" class="lang"> Show language suggestions ({{ ed_count }})</label>{% endif %}
   </div>
   <div id="flist">
   {% for f in shown %}{{ fcard(f) }}{% endfor %}
@@ -237,9 +277,9 @@ details.tech{margin-top:32px} details.tech > summary{cursor:pointer;color:var(--
 <section class="tab" id="tab-paper">
   <div class="docbar" id="docbar">
     <div class="seg" role="group" aria-label="Show">
-      {% for g, n in [('fix', nfix), ('check', ncheck), ('optional', nopt)] %}<button class="g-{{ g }}" data-g="{{ g }}" aria-pressed="false"><i></i>{{ group_names[g] }} {{ n }}</button>{% endfor %}
+      {% for g, option in filters.items() %}<button class="g-{{ g }}" data-g="{{ g }}" aria-pressed="false"><i></i>{{ option.label }} {{ option.count }}</button>{% endfor %}
     </div>
-    {% if ed_count %}<label class="langbox"><input type="checkbox" class="lang"> Language ({{ ed_count }})</label>{% endif %}
+    <button class="btn" hidden data-revised></button>
     <span class="stepper">
       <button class="btn" id="dprev" title="Previous (K)">Previous</button>
       <span id="dpos" class="dim"></span>
@@ -328,6 +368,10 @@ details.tech{margin-top:32px} details.tech > summary{cursor:pointer;color:var(--
   <details class="tech"><summary>Technical details</summary>
     <p class="dim small">Everything needed to reproduce this report: same paper, same settings and same sources give the same report.
       {% if r.ai %}AI model {{ r.ai.model }}{% if r.ai.embed_model %} with {{ r.ai.embed_model }}{% endif %}: {{ r.ai.calls }} requests, {{ r.ai.cached }} reused, {{ r.ai.failed }} failed.{% endif %}</p>
+    {% if audit %}<details class="how" id="screening-log"><summary>Language screening log ({{ audit|length }})</summary>
+      {% for entry in audit %}<p><strong>{{ entry.reason }}</strong> {{ entry.suggestion or entry.id }}<br>
+      {{ entry.verification.reason }}{% if entry.verification.url %} <a href="{{ entry.verification.url }}" target="_blank" rel="noopener noreferrer">Source ↗</a>{% endif %}</p>{% endfor %}
+    </details>{% endif %}
     <pre>{{ manifest_json }}</pre>
     {% if r.ai %}
     <div class="tablewrap"><table>
@@ -369,22 +413,26 @@ $$('[data-jump]').forEach(a => a.addEventListener('click', e => {
 }));
 function esc(s){ return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 
-// ---- one shared filter: which groups are shown (Fix / Check / Optional) and language suggestions ----
-const G = {fix: {{ nfix }}, check: {{ ncheck }}, optional: {{ nopt }}};
-const on = new Set(G.fix || G.check ? ['fix', 'check'].filter(g => G[g]) : ['optional']);
-let showLang = false;
-const okG = g => g === 'language' ? showLang : on.has(g);
-const okF = id => DATA.findings[id] && DATA.findings[id].group && okG(DATA.findings[id].group);
-$$('[data-g]').forEach(b => { if (b.tagName === 'BUTTON') b.addEventListener('click', () => {
-  on.has(b.dataset.g) ? on.delete(b.dataset.g) : on.add(b.dataset.g); render();
-}); });
-$$('input.lang').forEach(c => c.addEventListener('change', () => { showLang = c.checked; render(); }));
+// Questions span the four primary groups. Toggling them off restores the previous selection.
+const G = {{ groups|tojson }};
+const on = new Set(G.fix || G.check ? ['fix', 'check'].filter(g => G[g]) : [G.optional || !G.language ? 'optional' : 'language']);
+let questionsOnly = false;
+const active = g => questionsOnly ? g === 'questions' : on.has(g);
+const okF = id => DATA.findings[id]?.filters.some(active);
+$$('button[data-g]').forEach(b => b.addEventListener('click', () => {
+  const g = b.dataset.g;
+  if (g === 'questions') questionsOnly = !questionsOnly;
+  else if (questionsOnly) { questionsOnly = false; on.clear(); on.add(g); }
+  else if (on.has(g)) on.delete(g);
+  else on.add(g);
+  limit = PAGE;
+  render();
+}));
 const PAGE = 25; let limit = PAGE;
 function render(){
-  $$('button[data-g]').forEach(b => b.setAttribute('aria-pressed', String(on.has(b.dataset.g))));
-  $$('input.lang').forEach(c => { c.checked = showLang; });
+  $$('button[data-g]').forEach(b => b.setAttribute('aria-pressed', String(active(b.dataset.g))));
   let n = 0;
-  $$('#flist > .finding').forEach(f => { const ok = okG(f.dataset.g); f.hidden = !ok || n >= limit; if (ok) n++; });
+  $$('#flist > .finding').forEach(f => { const ok = okF(f.id.slice(2)); f.hidden = !ok || n >= limit; if (ok) n++; });
   $('#fempty').hidden = n > 0;
   const more = $('#fmore'); more.hidden = n <= limit; more.textContent = `Show ${Math.min(PAGE, n - limit)} more of ${n - limit}`;
   applyDoc();
@@ -404,23 +452,28 @@ spans.forEach(el => {
   (el.dataset.m || '').split(' ').filter(Boolean).forEach(m => (DATA.matches[m].fids || []).forEach(i => ids.add(i)));
   el._f = [...ids].filter(i => DATA.findings[i] && DATA.findings[i].group);
 });
-const shownEl = el => el._f.some(okF) || (el.tagName === 'MARK' && !el._f.length);
-let visible = spans, cur = -1;
-function openDetail(el){
+const shownEl = el => el._f.some(okF) || (!questionsOnly && el.tagName === 'MARK' && !el._f.length);
+const anchors = new Map();
+for (const el of spans) for (const id of el._f) if (!anchors.has(id)) anchors.set(id, el);
+let visible = [], cur = -1;
+function openDetail(el, selected){
   $$('#tab-paper .sel, #tab-paper .cur').forEach(m => m.classList.remove('sel', 'cur'));
-  if (el.tagName === 'MARK') el.classList.add('sel');
-  el.classList.add('cur');
-  const i = visible.findIndex(v => v === el || v._f.some(x => el._f.includes(x) && okF(x))); if (i >= 0) { cur = i; updPos(); }
-  const ms = (el.dataset.m || '').split(' ').filter(Boolean).map(id => DATA.matches[id]);
-  const fs = el._f.filter(okF), hiddenN = el._f.length - fs.length;
-  let html = '';
+  if (el?.tagName === 'MARK') el.classList.add('sel');
+  el?.classList.add('cur');
+  const ids = el?._f || [];
+  const fs = selected ? [selected] : ids.filter(okF);
+  cur = visible.indexOf(fs[0]);
+  updPos();
+  const ms = (el?.dataset.m || '').split(' ').filter(Boolean).map(id => DATA.matches[id]);
+  const hiddenN = ids.filter(id => !okF(id)).length;
+  let html = el ? '' : '<p class="dim small">No linked passage</p>';
   fs.forEach(id => {
     const card = document.getElementById('f-' + id); if (!card) return;
     const c = card.cloneNode(true);
     c.removeAttribute('id'); c.hidden = false; c.classList.add('inpanel');
-    c.querySelectorAll('.jump, .quote.loc, .toggle').forEach(x => x.remove());
+    c.querySelectorAll(el ? '.jump, .quote.loc, .toggle' : '.jump, .toggle').forEach(x => x.remove());
     const k = DATA.findings[id].kind;
-    if (k.startsWith('similarity') || k === 'self_similarity') c.querySelectorAll('.ev, .quote').forEach(x => x.remove());
+    if (ms.length && (k.startsWith('similarity') || k === 'self_similarity')) c.querySelectorAll('.ev, .quote').forEach(x => x.remove());
     html += c.outerHTML;
   });
   if (hiddenN) html += `<p class="dim small">${hiddenN} more finding(s) here are hidden by the filter.</p>`;
@@ -431,6 +484,7 @@ function openDetail(el){
       ${m.sha ? `<a class="srcpdf" target="_blank" rel="noopener" data-sha="${m.sha}" data-page="${m.page || 1}" href="${DATA.pdf_base}/${m.sha}.pdf#page=${m.page || 1}">Open source${m.page ? ' at p.' + m.page : ''} ↗</a>` : m.web ? `<a class="srcweb" target="_blank" rel="noopener" href="${esc(m.web)}">Open page ↗</a>` : ''}`;
   });
   detail.innerHTML = html || '<p class="dim">No details.</p>';
+  window.refreshQuestionCards?.();
   aside.classList.add('open'); aside.scrollTop = 0;
 }
 $('#dclose').addEventListener('click', () => aside.classList.remove('open'));
@@ -439,10 +493,10 @@ function gotoFinding(id){
   const el = spans.find(x => x._f.includes(id));
   if (!el) { show('summary'); const c = document.getElementById('f-' + id); if (c) { c.hidden = false; c.scrollIntoView({block:'center'}); flash(c); } return; }
   const g = DATA.findings[id].group;
-  if (!okG(g)) { if (g === 'language') showLang = true; else on.add(g); render(); }
+  if (!okF(id)) { questionsOnly = false; on.add(g); render(); }
   show('paper');
   el.scrollIntoView({block:'center'});
-  openDetail(el); flash(el);
+  openDetail(el, id); flash(el);
 }
 document.addEventListener('click', e => {
   const g = e.target.closest('[data-goto]');
@@ -456,20 +510,20 @@ function updPos(){
 function go(d){
   if (!visible.length) return;
   cur = cur < 0 ? (d > 0 ? 0 : visible.length - 1) : (cur + d + visible.length) % visible.length;
-  const el = visible[cur];
-  el.scrollIntoView({block:'center', behavior:'smooth'});
-  openDetail(el);
+  const id = visible[cur], el = anchors.get(id);
+  el?.scrollIntoView({block:'center', behavior:'smooth'});
+  openDetail(el, id);
 }
 function applyDoc(){
   spans.forEach(el => el.classList.toggle('off-f', !shownEl(el)));
-  const seen = new Set();  // one stop per finding, even when it is split over several fragments
-  visible = spans.filter(el => {
-    if (el.classList.contains('off-f')) return false;
-    const fresh = el._f.filter(i => okF(i) && !seen.has(i));
-    fresh.forEach(i => seen.add(i));
-    return fresh.length > 0;
-  });
+  // Each finding gets a step, including shared spans and document-wide findings.
+  visible = [...anchors.keys()].filter(okF);
+  visible.push(...Object.keys(DATA.findings).filter(id => !anchors.has(id) && okF(id)));
   cur = -1; updPos();
+  if (detail.querySelector('.inpanel')) detail.textContent = 'Select a highlighted passage or choose Next.';
+  $$('#tab-paper .sel, #tab-paper .cur').forEach(el => el.classList.remove('sel', 'cur'));
+  aside.classList.remove('open');
+  sizeBars();
 }
 $('#dprev').addEventListener('click', () => go(-1));
 $('#dnext').addEventListener('click', () => go(1));
@@ -500,6 +554,33 @@ probFilter('#claimprob', '#claimtable', '#claimempty');
 // (the desktop window cannot open new tabs). Opened as a file: plain links work as they are.
 const SERVED = /^https?:$/.test(location.protocol);
 const TOKEN = new URLSearchParams(location.search).get('token') || '';
+if (SERVED && TOKEN && location.pathname.startsWith('/runs/') && $('[data-edit], [data-question]')) {
+  const css = document.createElement('link');
+  css.rel = 'stylesheet'; css.href = '/ui/questions.css'; document.head.append(css);
+  const script = document.createElement('script');
+  script.src = '/ui/revisions.js';
+  script.onload = () => {
+    const original = new Map(spans.map(el => [el, el.textContent]));
+    const revisions = revisionControls(document, decodeURIComponent(location.pathname.split('/')[2]), TOKEN, ids => {
+      for (const el of spans) {
+        el.textContent = original.get(el);
+        el.classList.remove('applied');
+      }
+      for (const id of ids) {
+        const edit = document.getElementById('f-' + id)?.querySelector('[data-edit]');
+        if (!edit) continue;
+        const segments = spans.filter(el => (el.dataset.f || '').split(' ').includes(id));
+        segments.forEach((el, i) => {
+          el.textContent = i ? '' : edit.dataset.new;
+          el.classList.add('applied');
+        });
+      }
+    });
+    window.refreshQuestionCards = revisions.paint;
+    window.addEventListener('refresh-revisions', revisions.refresh);
+  };
+  document.head.append(script);
+}
 function pdfUrl(a){ return SERVED ? `${location.origin}/library/${a.dataset.sha}.pdf?token=${encodeURIComponent(TOKEN)}#page=${a.dataset.page || 1}` : a.href; }
 document.addEventListener('click', e => {
   const a = e.target.closest('a[target=_blank]');

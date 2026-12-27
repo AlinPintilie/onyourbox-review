@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tandem Review</title>
 <link rel="stylesheet" href="/ui/style.css">
+<link rel="stylesheet" href="/ui/questions.css">
 </head>
 <body>
 <div class="shell">
@@ -86,7 +87,8 @@
           <div class="dim small" id="run-sub"></div>
         </div>
         <div class="run-actions" id="run-actions" hidden>
-          <button class="btn primary" id="open-annotated">Open in Word with comments</button>
+          <button class="btn primary" id="open-review">Review manuscript</button>
+          <button class="btn" id="open-annotated">Open in Word with comments</button>
           <span class="menuwrap">
             <button class="btn" id="share" aria-haspopup="true" aria-expanded="false">Share…</button>
             <span class="menu" id="share-menu" hidden>
@@ -178,6 +180,27 @@
     </section>
   </main>
 </div>
+<dialog id="review" aria-labelledby="review-title">
+  <header>
+    <button class="btn" id="review-close" autofocus>← View report</button>
+    <h2 id="review-title"></h2>
+    <button class="btn" hidden data-revised></button>
+  </header>
+  <div class="review-desk">
+    <article tabindex="0" aria-label="Manuscript"></article>
+    <aside aria-label="Findings">
+      <div class="review-controls">
+        <select aria-label="Filter findings"></select>
+        <button class="btn" id="review-prev" aria-label="Previous finding">↑</button>
+        <button class="btn" id="review-next" aria-label="Next finding">↓</button>
+      </div>
+      <div id="review-detail" aria-live="polite"></div>
+      <nav aria-label="All matching findings"></nav>
+    </aside>
+  </div>
+</dialog>
 <script src="/ui/app.js"></script>
+<script src="/ui/revisions.js"></script>
+<script src="/ui/review.js"></script>
 </body>
 </html>

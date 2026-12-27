@@ -354,13 +354,19 @@ def run(paper: str | Path, sources_dir: str | Path | None, cfg: RunConfig, prior
             ai_audit["prompts"] = _prompt_versions(lang)
             manifest["llm"] = {k: ai_audit[k] for k in ("model", "model_fingerprint", "embed_model", "embed_fingerprint",
                                                         "tier", "temperature", "seed")}
-        return RunResult(
+        result = RunResult(
             ai=ai_audit, reviewer_report=report,
             manifest=manifest, document=doc, scores=scores, sources=sources_out, references=refs_out,
             matches=matches_out, findings=findings,
             network_log=[{"purpose": e.purpose, "url": e.url, "status": e.status, "cached": e.cached}
                          for e in (net.log if net else [])],
         )
+        if any(f.kind == "editorial" for f in findings):
+            from .verification import verify_edits
+
+            say("Checking language suggestions against rules and cited sources")
+            verify_edits(result, lib, profile.editorial_preferences)
+        return result
     finally:
         lib.close()
         if net:

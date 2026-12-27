@@ -14,7 +14,8 @@ from markupsafe import Markup, escape
 
 from ..model import ParagraphKind
 from ..review.findings import Severity
-from .labels import GROUP_HELP, GROUPS, category_of, group_counts, group_of
+from .editorial import editorial_context
+from .labels import GROUP_HELP, GROUPS, category_of, finding_filters, group_counts, group_of, review_filters
 
 PALETTE = ["#e8590c", "#1c7ed6", "#2f9e44", "#ae3ec9", "#f08c00", "#0c8599", "#e03131", "#5c7cfa",
            "#66a80f", "#d6336c"]
@@ -57,10 +58,13 @@ def md(text: str) -> Markup:
 
 
 def build_context(result, library_dir: Path | None = None, pdf_base: str | None = None,
-                  source_links: bool | set[str] = True) -> dict:
+                  source_links: bool | set[str] = True, accepted=()) -> dict:
     """``source_links``: link the sources' PDFs (True), none (False), or only these shas (an export)."""
     doc = result.document
     from ..config import default_home
+    from ..review.researcher import researcher_view
+
+    result, audit = researcher_view(result, library_dir, accepted)
 
     files = Path(library_dir or default_home() / "library") / "files"
     pdfs = {s["sha"] for s in result.sources if (files / f"{s['sha']}.pdf").is_file()} if source_links else set()
@@ -98,7 +102,8 @@ def build_context(result, library_dir: Path | None = None, pdf_base: str | None 
     findings_js = {}
     for f in result.findings:
         findings_js[f.id] = {"title": f.title, "severity": f.severity.value, "kind": f.kind.split(":")[0],
-                             "group": group_of(f.kind, f.severity.value), "category": category_of(f.kind)}
+                             "group": group_of(f.kind, f.severity.value), "category": category_of(f.kind),
+                             "filters": finding_filters(f)}
         if not f.location:
             # bibliography problems (wrong DOI, duplicate, retracted...) are underlined on the reference entry
             if f.reference_index in ref_span:
@@ -148,9 +153,9 @@ def build_context(result, library_dir: Path | None = None, pdf_base: str | None 
     shown = [f for f in result.findings if group_of(f.kind, f.severity.value)]
     created = dt.datetime.fromtimestamp(result.manifest["created"]).strftime("%Y-%m-%d %H:%M")
     return {
-        "r": result, "doc": doc, "paragraphs": paragraphs, "colors": colors, "other": OTHER,
+        "r": result, "audit": audit if source_links is True else [], "doc": doc, "editorial_refs": editorial_context(result), "paragraphs": paragraphs, "colors": colors, "other": OTHER,
         "severities": [s.value for s in Severity], "ref_para": {i: v[0] for i, v in ref_span.items()},
-        "ed_count": groups["language"], "groups": groups, "group_names": GROUPS, "group_help": GROUP_HELP,
+        "filters": review_filters(shown), "groups": groups, "group_names": GROUPS, "group_help": GROUP_HELP,
         "group_of": group_of, "category_of": category_of, "shown": shown, "ref_findings": ref_findings,
         "by_sha": by_sha, "other_sources": [s for s in result.sources if s["sha"] not in ref_shas],
         "file_name": Path(result.manifest.get("paper") or doc.path).name,
@@ -162,10 +167,10 @@ def build_context(result, library_dir: Path | None = None, pdf_base: str | None 
 
 
 def write_report(result, path: Path, library_dir: Path | None = None, pdf_base: str | None = None,
-                 source_links: bool | set[str] = True) -> Path:
+                 source_links: bool | set[str] = True, accepted=()) -> Path:
     """``pdf_base``: where the report links source PDFs (default: the local library; "sources" for an export)."""
     env = Environment(autoescape=select_autoescape(default=True), trim_blocks=True, lstrip_blocks=True)
     env.filters["md"] = md
     tpl = env.from_string(resources.files("review_engine.report").joinpath("templates/report.html.j2").read_text("utf-8"))
-    path.write_text(tpl.render(**build_context(result, library_dir, pdf_base, source_links)), encoding="utf-8")
+    path.write_text(tpl.render(**build_context(result, library_dir, pdf_base, source_links, accepted)), encoding="utf-8")
     return path

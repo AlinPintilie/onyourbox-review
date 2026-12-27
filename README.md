@@ -45,6 +45,44 @@ leaves your machine; at privacy level 1 only bibliography lookups (DOIs, referen
 Output in the paper's own format: `paper.reviewed.docx` with Word comments (or `paper.reviewed.pdf`
 with highlights), next to `report.html`.
 
+### Checking language suggestions
+
+Summary, Paper and Review manuscript use **Fix**, **Check**, **Optional** and **Language**.
+**Author questions** shows a subset of those findings. These questions count once in the total.
+Select **Language** for confirmed corrections and optional style choices. The engine
+checks each proposed replacement after generation, including cached suggestions. This step
+does not send text to a model or web service. Following a reference link opens it separately.
+
+- **Verified** identifies the specific check that passed, such as a spelling rule,
+  title match, explicit profile preference or verbatim match to a cited sentence.
+  Always review scientific meaning and quotation requirements.
+- **Contradicted** flags a conflict with a rule, a published name or a cited value.
+- **Unverified** includes unresolved citations, ambiguous style choices and partial matches.
+  A nearby quote or paragraph reference alone cannot confirm a change.
+
+Suggestions that conflict with sources, are incomplete or lack support are hidden from
+the main review. See **Sources → Technical details → Language screening log** for the local audit.
+In **Review manuscript → Author questions**, keep the original with a reason, save a draft
+or defer a decision. A draft only changes the Word copy after **Apply to copy**. Answer
+notes are local to the check and omitted from shared reports.
+
+Coverage is intentionally limited. English rules live in `review/editorial_rules.py`.
+An optional `publisher-headings.json` in your local library maps DOI strings to
+publisher headings you have checked. Keep it private. Matching headings may be
+quoted in reports, so review their contents before sharing. Add exact style substitutions under `editorial_preferences`
+in a local review profile, for example `editorial_preferences: {"colour": "color"}`.
+Scientific text checks use indexed sources linked to the edited sentence.
+Each new run records the evidence in `findings[].data.verification` and totals in
+`manifest.editorial_verification`. Older checks are assessed in memory when the report
+is regenerated. Accepting a correction remains a separate decision.
+
+For optional medical vocabulary checks, download descriptor XML from
+[NLM MeSH](https://www.nlm.nih.gov/databases/download/mesh.html). From `engine` with
+the environment activated, run `python tools/import_mesh.py --year 2027 < desc2027.xml`
+using the year of your download. Pass `--library DIR` for a custom library.
+The local index stores headings and entry terms. MeSH is a vocabulary maintained by
+the US National Library of Medicine. Matches do not establish clinical correctness.
+
 ### AI models
 
 **Built in (default in the app).** Settings recommends a model for the computer's memory (8 GB: Qwen 3.5

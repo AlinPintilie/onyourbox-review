@@ -61,6 +61,7 @@ class Profile(BaseModel):
     severity_overrides: dict[str, Severity] = Field(default_factory=dict)
     # what a reviewer of this kind of paper looks at; given to the AI section review and report
     reviewer_focus: str = ""
+    editorial_preferences: dict[str, str] = Field(default_factory=dict)
     excluded_sections: list[str] = Field(
         default_factory=lambda: [
             r"author(s')? contributions?", r"contributions", r"disclosures?", r"conflicts? of interest",

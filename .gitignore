@@ -38,3 +38,15 @@ eval/runs/
 
 # Apple model test bridge (built from eval/apple/afm-server.swift)
 eval/apple/afm-server
+
+# Local review decisions, generated files and private evidence indexes
+**/answers.json
+**/accepted.json
+**/author-view/
+**/publisher-headings.json
+**/mesh.sqlite3*
+**/library.sqlite3*
+**/llm_cache.sqlite3*
+**/llm.yaml
+**/Revised-*.docx
+**/review-output/

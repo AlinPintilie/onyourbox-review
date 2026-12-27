@@ -12,6 +12,11 @@ python3.12 -m venv .venv
 .venv/bin/python -m pytest
 ```
 
+For the optional browser tests, install Playwright in the development environment
+with `.venv/bin/python -m pip install playwright`, then set `REVIEW_BROWSER` to the
+path of a Chromium executable before running pytest. The tests use a temporary local
+server and generated documents. Keep browser paths and test output outside Git.
+
 The desktop shell (`app/`) needs Rust and Node; see the README. The engine and its browser UI
 (`tandem-review serve --open`) work without it.
 
