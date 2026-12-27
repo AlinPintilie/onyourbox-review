@@ -18,6 +18,8 @@ import queue
 import re
 import secrets
 import signal
+import shutil
+import tempfile
 import subprocess
 import sys
 import threading
@@ -108,6 +110,25 @@ class Runs:
                     pass
             self.runs[r.id] = r
         threading.Thread(target=self._worker, daemon=True, name="review-worker").start()
+
+    def import_review(self, data: bytes) -> Run:
+        from .report.portable import restore
+
+        folder = Path(tempfile.mkdtemp(prefix=time.strftime("%Y%m%d-%H%M%S-import-"), dir=self.root)).resolve()
+        try:
+            summary, profile = restore(data, folder)
+            if profile not in {p["id"] for p in list_profiles()}:
+                profile = "generic"
+            options = ReviewOptions(paper=summary["paper"], profile=profile, privacy=0, ai=False)
+            run = Run(folder.name, folder, options)
+            run.status, run.finished, run.summary = "done", time.time(), summary
+            run.save()
+            with self.lock:
+                self.runs[run.id] = run
+            return run
+        except Exception:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
 
     def submit(self, o: ReviewOptions) -> Run:
         build_config(o)  # validate options now: errors go back to the UI immediately
@@ -324,7 +345,11 @@ def make_handler(app: App):
         def route(self, method: str):
             # always consume the request body, so a handler that ignores it can't break a kept-alive connection
             n = int(self.headers.get("Content-Length") or 0)
-            if n > 1 << 20:
+            limit = 1 << 20
+            if method == "POST" and self.path == "/api/import" and self.host_ok() and self.authorized({}):
+                from .report.portable import LIMIT
+                limit = LIMIT
+            if n > limit:
                 self.close_connection = True
                 return self.err(413, "request too large")
             self._raw = self.rfile.read(n) if n > 0 else b""
@@ -412,6 +437,8 @@ def make_handler(app: App):
                                   "python": platform.python_version(), "profiles": list_profiles(),
                                   "llm": _llm_public(effective_llm()), "ai_tasks": sorted(AI_TASKS),
                                   "native_dialogs": sys.platform == "darwin"})
+            if method == "POST" and seg == ["import"]:
+                return self.json(app.runs.import_review(self._raw).to_dict(), 201)
             if seg[0] == "llm":
                 return self.api_llm(method, seg[1:])
             if seg[0] == "ai":
@@ -538,6 +565,11 @@ def make_handler(app: App):
                     if not any(f.id == request.get("id") for f in saved_view(r.dir).findings):
                         return self.err(400, "This suggestion has been withdrawn.")
                 return self.json(revisions(r.dir, request))
+            if len(seg) == 2 and seg[1] == "portable" and method == "POST":
+                if r.status != "done":
+                    return self.err(400, "The review is not finished.")
+                from .report.portable import export_portable
+                return self.json(export_portable(r.dir, r.options.library))
             if len(seg) == 2 and seg[1] == "export" and method in ("GET", "POST"):
                 if r.status != "done" or not (r.dir / "run.json").is_file():
                     return self.err(400, "The review is not finished.")

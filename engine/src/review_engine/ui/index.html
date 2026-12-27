@@ -13,6 +13,9 @@
   <aside class="side">
     <div class="brand"><img src="/ui/mark.svg" width="32" height="32" alt=""><span>OnYourBox <em>Review</em></span></div>
     <button class="nav" data-view="new"><span class="plus">+</span> New check</button>
+    <button class="nav" id="import-review"><span class="plus">↓</span> Import review</button>
+    <input hidden type="file" accept=".zip" id="portable-file">
+    <small id="import-status" role="status" hidden></small>
     <nav id="history" class="history"></nav>
     <div class="side-foot">
       <button class="nav" data-view="settings">Settings <i id="ai-dot" class="attn" hidden title="AI not set up"></i></button>
@@ -93,6 +96,7 @@
           <span class="menuwrap">
             <button class="btn" id="share" aria-haspopup="true" aria-expanded="false">Share…</button>
             <span class="menu" id="share-menu" hidden>
+              <button id="export-portable">Export portable review<small>Private ZIP with original paper, findings and decisions. No source PDFs.</small></button>
               <button id="export-full">Share with open-access articles<small id="export-full-n">Includes the articles whose licence allows sharing</small></button>
               <button id="export-light">Share report only<small>Small file, easy to email</small></button>
             </span>

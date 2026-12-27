@@ -60,6 +60,23 @@ For a manual setup, see [Install (development)](#install-development).
 This offline review used a fictional paper and invented references. Citation [3] has
 no bibliography entry. Select **Show in paper** to inspect the passage in context.
 
+## Continue a review on another computer
+
+1. Open a finished check and choose **Share → Export portable review**. Keep the
+   original DOCX or PDF available and unchanged. The app reveals `portable-review.zip`.
+2. Transfer the ZIP privately. **It is unencrypted and includes the original manuscript**
+   with its metadata, findings, evidence excerpts, AI suggestions, accepted changes and
+   author answers. Only import archives from people you trust.
+3. On the other computer, use a version with **Import review** in the sidebar.
+   Choose the ZIP without unpacking it. Each import creates a separate history entry.
+   Open **Review manuscript** to continue. No model or online check is needed.
+
+The app rebuilds the report and annotated copy locally. Source PDFs, model settings
+and network logs stay on the original computer. Links to offline sources may require
+the same library. The limit is 128 MiB for the archive and its unpacked contents,
+including up to 32 MiB of review data. **Share report only** and **Share with
+open-access articles** produce reading copies that cannot be imported.
+
 ## What M1 checks
 
 | Check | How |

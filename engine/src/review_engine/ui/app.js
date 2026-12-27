@@ -35,11 +35,11 @@ const finder = () => (state.status?.platform === "darwin" ? "Finder" : state.sta
 // ---- views ----------------------------------------------------------------------------------------
 function show(view) {
   $$(".view").forEach((v) => (v.hidden = v.id !== "view-" + view));
-  $$(".nav").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+  $$(".nav[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
   if (view !== "run") { state.current = null; renderHistory(); }
   if (view === "settings") loadSettings();
 }
-$$(".nav").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
+$$(".nav[data-view]").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
 
 // ---- status / history -----------------------------------------------------------------------------
 async function loadStatus() {
@@ -314,6 +314,39 @@ $("#more").addEventListener("click", (e) => { e.stopPropagation(); const o = $("
 document.addEventListener("click", (e) => { if (!e.target.closest(".menuwrap")) closeMenus(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenus(); });
 $$(".menu button:not(#run-delete)").forEach((b) => b.addEventListener("click", () => closeMenus()));
+
+$("#import-review").addEventListener("click", () => $("#portable-file").click());
+$("#portable-file").addEventListener("change", async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  event.target.value = "";
+  const msg = $("#import-status");
+  msg.hidden = false;
+  msg.textContent = "Importing review…";
+  $("#import-review").disabled = true;
+  try {
+    if (file.size > 128 * 1024 * 1024) throw new Error("Choose a portable ZIP up to 128 MiB.");
+    const res = await fetch("/api/import", { method: "POST", headers: { "X-Token": token }, body: file });
+    const run = await res.json();
+    if (!res.ok) throw new Error(run.error || "Cannot import this review.");
+    await loadRuns();
+    await openRun(run.id);
+    msg.hidden = true;
+    toast("Review imported as a separate copy. No AI or online checks were run.");
+  } catch (e) { msg.textContent = e.message; }
+  finally { $("#import-review").disabled = false; }
+});
+$("#export-portable").addEventListener("click", async () => {
+  const btn = $("#share");
+  btn.disabled = true;
+  btn.textContent = "Preparing…";
+  try {
+    const x = await api(`runs/${encodeURIComponent(cur().id)}/portable`, { method: "POST" });
+    toast("Private ZIP ready. On the other computer choose Import review and select portable-review.zip.");
+    await api("open", { method: "POST", body: { path: x.file, reveal: true } });
+  } catch (e) { alertErr(e); }
+  finally { btn.disabled = false; btn.textContent = "Share…"; }
+});
 
 async function doExport(sources) {
   const btn = $("#share");
