@@ -13,6 +13,8 @@ app/src-tauri/target/
 app/src-tauri/gen/
 # llama-server, fetched by app/scripts/fetch-llama.sh
 app/src-tauri/resources/llama/
+# the frozen engine, built by app/scripts/build-engine.sh
+app/src-tauri/resources/engine/
 
 # Local test material: private manuscripts and publisher PDFs are never committed
 Test/

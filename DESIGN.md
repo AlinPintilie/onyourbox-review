@@ -476,8 +476,11 @@ cache makes reruns reproducible (`max_tokens` is not part of the cache key).
   there, stops the engine on exit (and the engine exits when the shell's pipe closes).
 - Built with Rust 1.100 / Tauri 2.13: `OnYourBox Review.app` (4.3 MB) and a .dmg; verified that the window
   loads the UI from the engine and that the engine stops when the app is killed.
-- To do: open external links (DOIs) in the system browser, drag-and-drop of files, a self-contained
-  engine bundle (PyInstaller, M4) so the app runs without the repository's virtualenv.
+- To do: open external links (DOIs) in the system browser, drag-and-drop of files.
+- Release builds carry the engine, frozen by `app/scripts/build-engine.sh` (PyInstaller, one folder, ~92 MB) into
+  `Resources/engine/`: pinned portable Python, hash-checked wheels no newer than macOS 13, the licences of what is
+  included, and a smoke test that reviews a small paper before anything is bundled. The app is signed ad hoc;
+  for notarisation the engine's files must be signed with the app's identity too (M4).
 
 ## 17d. Built-in AI and safer sharing (2026-12-01)
 

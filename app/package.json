@@ -6,8 +6,9 @@
   "scripts": {
     "tauri": "tauri",
     "fetch-llama": "bash scripts/fetch-llama.sh",
-    "dev": "npm run fetch-llama && tauri dev",
-    "build": "npm run fetch-llama && tauri build",
+    "build-engine": "bash scripts/build-engine.sh",
+    "dev": "npm run fetch-llama && tauri dev --config src-tauri/tauri.dev.conf.json",
+    "build": "npm run fetch-llama && npm run build-engine && tauri build",
     "icons": "tauri icon ../engine/src/review_engine/ui/mark.svg"
   },
   "devDependencies": {
