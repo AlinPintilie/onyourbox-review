@@ -1,4 +1,4 @@
-// OnYourBox Review desktop shell.
+// OnYourBox Paper Review desktop shell.
 //
 // Starts the review engine (`onyourbox-review serve`) as a child process, waits for its
 // "ONYOURBOX_REVIEW_READY <url>" line and points the window at that local URL. The engine listens on

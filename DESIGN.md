@@ -1,6 +1,6 @@
-# Design — OnYourBox Review, local paper review & plagiarism checker
+# Design — OnYourBox Paper Review, local paper review & plagiarism checker
 
-> OnYourBox Review (`onyourbox-review`). Status: **v0.2**, 2026-11-30 — M1 implemented.
+> OnYourBox Paper Review (`onyourbox-review`). Status: **v0.2**, 2026-11-30 — M1 implemented.
 > This document records the decisions agreed so far. Change it before changing the code.
 
 ## 1. What it is
@@ -474,7 +474,7 @@ cache makes reruns reproducible (`max_tokens` is not part of the cache key).
   embedded, history, LLM settings (detect, test, save).
 - `app/` — Tauri v2 shell: starts the engine, waits for `ONYOURBOX_REVIEW_READY <url>`, navigates the window
   there, stops the engine on exit (and the engine exits when the shell's pipe closes).
-- Built with Rust 1.100 / Tauri 2.13: `OnYourBox Review.app` (4.3 MB) and a .dmg; verified that the window
+- Built with Rust 1.100 / Tauri 2.13: `OnYourBox Paper Review.app` (4.3 MB) and a .dmg; verified that the window
   loads the UI from the engine and that the engine stops when the app is killed.
 - To do: open external links (DOIs) in the system browser, drag-and-drop of files, a self-contained
   engine bundle (PyInstaller, M4) so the app runs without the repository's virtualenv.

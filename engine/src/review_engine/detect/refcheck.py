@@ -9,6 +9,7 @@ from ..fetch.scholarly import WorkInfo, crossref_search, crossref_work, doi_regi
 from ..model import Document
 from ..review.findings import Evidence, Finding, Severity
 from .normalize import loose
+from ..review.researcher import title_already_present
 
 
 def _label(r) -> str:
@@ -59,7 +60,7 @@ def lookup(doc: Document, net: Net, progress=None) -> tuple[dict[int, WorkInfo],
             continue
         if r.title and info.title:
             sim = fuzz.token_set_ratio(loose(r.title), loose(info.title))
-            if sim < 70:
+            if sim < 70 and not title_already_present(r.raw, info.title):
                 findings.append(Finding(
                     kind="reference_metadata_mismatch", severity=Severity.major,
                     title=f"DOI of reference {_label(r)} points to a different work",

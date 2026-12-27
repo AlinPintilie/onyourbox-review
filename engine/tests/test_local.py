@@ -65,7 +65,7 @@ def test_find_in_own_folder_lmstudio_and_ollama(tiny, tmp_path):
     own = store.models_dir() / fake.file
     own.parent.mkdir(parents=True)
     own.write_bytes(data)
-    assert store.find(fake.id).where == "OnYourBox Review"
+    assert store.find(fake.id).where == "OnYourBox Paper Review"
     assert store.remove(fake.id) and not own.exists() and blob.exists()
 
 

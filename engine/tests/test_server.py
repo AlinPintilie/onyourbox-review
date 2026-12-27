@@ -62,7 +62,7 @@ def test_auth_and_host_check(srv):
     assert code == 200 and {p["id"] for p in st["profiles"]} >= {"generic", "medical-narrative-review"}
     assert call(base, "/ui/app.js", token="")[0] == 200  # static code is public, data is not
     assert call(base, "/", token="")[0] == 401
-    assert b"OnYourBox Review" in call(base, "/")[1]
+    assert b"OnYourBox Paper Review" in call(base, "/")[1]
     assert b"<svg" in call(base, "/ui/mark.svg", token="")[1]
 
 
@@ -87,7 +87,7 @@ def test_review_through_the_api(srv, tmp_path):
     assert text.count("data: ") >= 3 and "event: end" in text
     code, html = call(base, f"/runs/{r['id']}/report.html")
     assert code == 200 and b"<html" in html[:200].lower()
-    assert b"OnYourBox Review" in html and b"data:image/svg+xml;base64," in html
+    assert b"OnYourBox Paper Review" in html and b"data:image/svg+xml;base64," in html
     assert call(base, f"/runs/{r['id']}/..%2Fmeta.json")[0] == 404
     # export for sharing: one zip with the report and the annotated copy
     import zipfile

@@ -559,7 +559,7 @@ def make_handler(app: App):
                 from .output.revisions import revisions
 
                 request = self.body() if method == "POST" else None
-                if request and request.get("action") in ("accept", "answer"):
+                if request and request.get("action") in ("accept", "answer", "approve"):
                     from .review.researcher import saved_view
 
                     if not any(f.id == request.get("id") for f in saved_view(r.dir).findings):
@@ -671,7 +671,7 @@ def ai_status(downloads: Downloads) -> dict:
         f = store.find(m.id)
         models.append({"id": m.id, "label": m.label, "size": m.size, "min_ram_gb": m.min_ram_gb, "ram_gb": m.ram_gb,
                        "note": m.note, "licence": m.licence, "found": f.where if f else None,
-                       "removable": bool(f and f.where == "OnYourBox Review"), "fits": hw["ram_gb"] >= m.min_ram_gb})
+                       "removable": bool(f and f.where == "OnYourBox Paper Review"), "fits": hw["ram_gb"] >= m.min_ram_gb})
     emb = store.find(EMBED.id)
     return {"hardware": hw, "recommended": rec.id if rec else None, "runtime": server_binary() is not None,
             "source": cur.source, "model": cur.model if cur.source == "builtin" else None,
