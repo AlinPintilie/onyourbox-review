@@ -189,6 +189,20 @@ def test_editorial_drops_unanchored_and_noop_spans():
     assert st.stats["editorial"] == {"no_change": 1, "reported": 1, "unverified": 1}
 
 
+def test_invented_categories_do_not_stop_the_review():
+    # servers without structured output can answer a category outside the list; conform() turns it into None
+    client = FakeClient({
+        "editorial": [{"issues": [{"span": "This proportion is higher", "replacement": "This proportion was higher",
+                                   "category": "verb tense", "explanation": "tense"}]}],
+        "section_critique": [{"comments": [{"quote": "We think this matters.", "comment": "Why?",
+                                            "category": "vagueness", "importance": "major"}]}]})
+    st = _stage(client)
+    st.tier = {**st.tier, "critique": True}
+    st.editorial()
+    st.section_critique()
+    assert [(f.kind, f.data["category"]) for f in st.findings] == [("editorial", "clarity"), ("reviewer_comment", "other")]
+
+
 def test_triage_lowers_severity_but_keeps_finding():
     client = FakeClient({"similarity_triage": [
         {"verdict": "standard_wording", "explanation": "Standard method name.", "confidence": 0.9}]})

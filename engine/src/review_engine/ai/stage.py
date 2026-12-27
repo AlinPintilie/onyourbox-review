@@ -634,7 +634,7 @@ class AIStage:
                 if (a, b) in seen or any(cs < b and a < ce for cs, ce, _ in self.cites.get(p.id, [])) and not repl:
                     continue
                 seen.add((a, b))
-                cat = it.get("category", "clarity")
+                cat = it.get("category") or "clarity"
                 self.stat("editorial", reported=1)
                 sev = Severity.minor if cat in ("grammar", "spelling") else Severity.suggestion
                 kept.append(Finding(layer="L4", kind="editorial", origin="ai", severity=sev, confidence=0.7,
@@ -688,7 +688,7 @@ class AIStage:
                     continue
                 p, (a, b, _) = hit
                 self.stat("section_critique", reported=1)
-                cat = c.get("category", "other")
+                cat = c.get("category") or "other"
                 # reviewer comments are judgement, not verified errors: one step below the model's own rating
                 self.add(Finding(layer="L4", kind="reviewer_comment", origin="ai",
                                  severity=Severity.suggestion,

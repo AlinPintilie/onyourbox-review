@@ -25,7 +25,16 @@ ai=()
 [ "${NO_AI:-0}" = "1" ] && ai=(--no-ai)
 "$CLI" check "$D/paper.pdf" -s "$D/sources" "${common[@]}" --no-ai -o "$ROOT/eval/runs/pdf-clean"
 "$CLI" check "$D/paper.docx" -s "$D/sources" "${common[@]}" ${ai[@]+"${ai[@]}"} -o "$ROOT/eval/runs/docx-clean"
-"$PY" "$ROOT/eval/inject.py" "$D/paper.docx" "$ROOT/eval/runs/docx-clean/run.json" "$LIB" \
+# The AI problems are injected into claims an earlier AI run judged "supported". Keep that run as a fixed baseline, so
+# a --no-ai run does not silently rebuild the paper without them and every model is scored on the same text.
+has_claims() { "$PY" -c 'import json,sys; sys.exit(not (json.load(open(sys.argv[1])).get("ai") or {}).get("claims"))' "$1"; }
+BASE="$D/ai-baseline.json"
+if [ ! -f "$BASE" ]; then
+  if has_claims "$ROOT/eval/runs/docx-clean/run.json"; then cp "$ROOT/eval/runs/docx-clean/run.json" "$BASE"
+  else echo "WARNING: no AI baseline: the test paper gets no AI problems; do not score models on it" >&2
+       BASE="$ROOT/eval/runs/docx-clean/run.json"; fi
+fi
+"$PY" "$ROOT/eval/inject.py" "$D/paper.docx" "$BASE" "$LIB" \
       "$D/paper-injected.docx" "$D/truth.json" "$D/sources-injected/$EXTRA.pdf"
 "$CLI" check "$D/paper-injected.docx" -s "$D/sources-injected" "${common[@]}" ${ai[@]+"${ai[@]}"} -o "$ROOT/eval/runs/docx-injected"
 "$PY" "$ROOT/eval/score.py" "$D/truth.json" "$ROOT/eval/runs/docx-injected/run.json" "$ROOT/eval/runs/docx-clean/run.json"
