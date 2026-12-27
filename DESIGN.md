@@ -615,27 +615,34 @@ so users install nothing else? Or failing that, which small model could we fine-
 the OpenAI-compatible endpoints the engine already uses: JSON Schema → `DynamicGenerationSchema`, greedy
 sampling, and `NLContextualEmbedding` (mean-pooled) or `NLEmbedding` sentence vectors for `/v1/embeddings`. The
 engine ran unchanged. `eval/apple/run_apple.sh` scores it like `eval/run_llama.sh` (same paper, same reference
-run). Machine: MacBook Air M5, 24 GB, macOS 27.0.1 (26A434).
+run). Machine: MacBook Air M5, 24 GB, macOS 27.0.1 (26A434); the scores in the table were measured again on 2026-12-27
+on macOS 27.3.1 (26C91).
 
 **Findings.**
 
 | | Apple on-device model | Qwen 3.5 4B (built-in, 8 GB tier) | Qwen 3.5 9B (16 GB tier) |
 | --- | --- | --- | --- |
-| Injected AI problems found (8: miscitation, altered number, uncited statistic, paraphrase, translation, 2 misspellings, agreement) | **1/8** (miscitation only) | 7/8 | 8/8 |
-| Same claim verdicts as Gemma 26B / its problems found | 64% / 54% (69% / 75% on the run with refusals, counted only over the calls that were answered) | 74% / 70% | 82% / 93% |
-| Failed calls | 60/153 refused; 9/153 with the text fallback | 0 | 0 |
+| Injected AI problems found (8: miscitation, altered number, uncited statistic, paraphrase, translation, 2 misspellings, agreement) | **4/8**, with and without the text fallback | 7/8 | 8/8 (7/8 on the 12-27 engine) |
+| Same claim verdicts as Gemma 26B / its problems found | 67% / 70% (65% / 67% without the fallback) | 74% / 70% | 82% / 93% |
+| Failed calls | 49/158 refused; 0/158 with the text fallback | 0 | 0 |
 | L1 (deterministic) | 11/11 | 11/11 | 11/11 |
 
 The Qwen and Gemma runs date from 2026-12-01, before the citation-linking and web-source changes of 12-02;
-the Apple runs use the current engine. The 9 failed Apple calls (6 editorial, 2 uncited claims, the report)
-may include the paragraphs with the injected statistic or misspellings; at worst the Apple model would reach
-about 5/8, still below Qwen 3.5 4B.
+the Apple runs use the engine of 2026-12-27.
 
-- **Refusals.** "May contain sensitive content" (`LanguageModelError.refusal`) on 39% of the calls for an ordinary
+Apple's model found the miscitation, the uncited statistic and "reserch" in both modes, "significent" only without the
+fallback and the paraphrase only with it. It missed the altered number, the translation and the agreement error in both.
+
+**Correction (2026-12-27).** This table first gave Apple 1/8. On 12-02 a run without AI had rebuilt the test paper
+without the AI problems, so the runs of 12-06 were scored on a text that did not contain them. `eval/run_eval.sh` now
+keeps a fixed AI baseline so this cannot recur. The new runs also exposed an engine bug, now fixed: a category outside
+the list (possible when a server does not enforce the schema) stopped the AI stage and discarded all its findings.
+
+- **Refusals.** "May contain sensitive content" (`LanguageModelError.refusal`) on 39% of the calls (31% on macOS 27.3.1) for an ordinary
   review (gut microbiome and Alzheimer's). Sexual and reproductive health (abortion, STIs, HIV PrEP, emergency
   contraception) is refused every time in structured mode, with `.default` and with
   `.permissiveContentTransformations`; the same prompts pass as plain text. With a plain-text retry (schema in
-  the instructions), all 60 refusals were answered; 9 answers then had broken JSON.
+  the instructions), all 60 refusals were answered; 9 answers then had broken JSON (12-06 runs).
 - **Languages.** 24 locales, no Romanian (`supportsLocale(ro_RO) == false`). It does not refuse Romanian: the
   editorial task "corrects" a Romanian paragraph by translating it into English. L4 for Romanian papers is not
   possible; the RO↔EN translation check depends on embeddings (below).
@@ -662,8 +669,8 @@ about 5/8, still below Qwen 3.5 4B.
 - **Privacy.** `PrivateCloudComputeLanguageModel` is available on macOS 27, but it sends text to Apple's servers:
   excluded (§2 "Local first").
 
-**Decision (proposed).** Do not make Apple's model the AI of the Mac version. It is free to install but finds
-far less, refuses common medical topics, does not handle Romanian and cannot be tuned. Easy installation comes
+**Decision (proposed).** Do not make Apple's model the AI of the Mac version. It is free to install but
+finds about half of the injected problems (4/8, Qwen 3.5 4B 7/8), refuses common medical topics, does not handle Romanian and cannot be tuned. Easy installation comes
 from bundling instead: the app already ships `llama-server` (~30 MB); ship a small model with it, so a new user
 downloads one .dmg and has AI working offline on first launch. Apple's model may stay an optional,
 clearly-labelled "basic" source for English papers on Macs where the user declines any download (claim
@@ -702,8 +709,38 @@ by LM Studio on another Mac through LM Link with 3 parallel slots.
 **Not chosen.** Liquid's LFM2.5 chat models: good speed, but no Romanian (1.2B: 8 languages; 2.6B: 16), and the LFM Open License stops free commercial use above US$10M annual revenue, which does not fit
 an Apache-2.0 app that others may redistribute. Apple adapters: removed in macOS 27.
 
+## 17h. Neutrino-2 (study, 2026-12-27)
+
+Fermion Research's Neutrino-2 (26B compressed to 4.6 GB on disk), served by its own runtime (`fermion serve`,
+fermion-research 0.3.42), against Qwen 3.5 9B (Q4_K_M, llama-server). Same engine, same paper with all 19 injected
+problems, tier medium, temperature 0, seed 7, 4 parallel requests, bge-m3 embeddings, MacBook Air M5 24 GB.
+
+| | Neutrino-2 | Qwen 3.5 9B |
+| --- | --- | --- |
+| Injected AI problems found | **8/8** | 7/8 (missed the translation) |
+| L1 (deterministic) | 11/11 | 11/11 |
+| Same claim verdicts as Gemma 26B / its problems found | 69% / 100% | 80% / 93% |
+| Extra claim problems not in the reference | 20 | 11 |
+| Claims judged fully supported | 18/64 | 30/66 |
+| Failed calls | 1/158 (invalid JSON in a section critique, repeatable) | 0/158 |
+| Memory | 6.2–6.5 GB without bge-m3 | ~6.5–7 GB with bge-m3 |
+
+- **Too strict.** It misses little but calls many supported claims "partially supported", which fills the report.
+- **Speed.** About the same as Qwen 9B: 4,623 s of AI time (21 min) for a full uncached review, against 4,714 s for
+  Qwen on 12-01. The runs in the table reused cached answers, so their times are not comparable.
+- **Romanian.** On a short text with 6 planted errors both located all 6; Neutrino's corrections were better. Both also
+  "corrected" some correct wording. Too small a sample to rank them.
+- **Licence.** Fermion Community License 1.1: free for personal, research and educational use and for organisations under
+  US$1M revenue and US$1M funding (commercial use must be registered); others need a commercial licence. Redistribution
+  binds every recipient to it and requires "Powered by Neutrino, Fermion Research". Its outputs may not be used
+  to train other language models, so it cannot be a teacher for §17g.
+- **Runtime.** Tested only with Fermion's own server, not with the bundled `llama-server`.
+
+**Decision (proposed).** Not offered as a built-in model; Qwen 3.5 9B stays for 16 GB. Users can connect it themselves
+through "Use my own AI server". One paper only: small differences are not conclusive.
+
 ## 18. Open questions
 
-- Project name (candidates: Sourcetrace, Corroborate, Peerless, Scrutin, Attest).
+- Project name: settled — OnYourBox Review (2026-12-27).
 - LLM connection: settled — any OpenAI-compatible server; development used LM Studio with Gemma 4 26B A4B + bge-m3.
 - Whether to support LanguageTool in v1 or leave editorial entirely to the LLM.
