@@ -159,13 +159,16 @@ def test_export_includes_only_openly_licensed_pdfs(tmp_path):
 
 
 def test_left_over_builtin_servers_are_stopped(tmp_path, monkeypatch):
+    import shutil
     import subprocess
 
     from review_engine.local import runtime
 
     monkeypatch.setenv("ONYOURBOX_REVIEW_HOME", str(tmp_path / "home"))
+    # Linux ps reads the executable name, so changing argv[0] alone cannot model a stale server.
+    fake_server = shutil.copy("/bin/sleep", tmp_path / "llama-server")
     other = subprocess.Popen(["/bin/sleep", "30"])  # an unrelated process whose pid was reused
-    left = subprocess.Popen(["/x/llama-server", "30"], executable="/bin/sleep")  # left by a killed engine
+    left = subprocess.Popen([fake_server, "30"])  # left by a killed engine
     d = tmp_path / "home" / "run"
     d.mkdir(parents=True)
     for p in (other, left):
