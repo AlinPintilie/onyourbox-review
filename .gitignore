@@ -17,13 +17,13 @@ app/src-tauri/resources/llama/
 # Local test material: private manuscripts and publisher PDFs are never committed
 Test/
 test-data/
-*.reviewed.docx
-*.reviewed.pdf
+*.docx
+*.pdf
 *-review.zip
 *-review-no-sources.zip
 /review/
-/report.html
-/run.json
+report.html
+run.json
 
 # Evaluation downloads and outputs (recreated by eval/run_eval.sh)
 eval/data/
@@ -35,6 +35,8 @@ eval/runs/
 .vscode/
 .claude/settings.local.json
 .env
+.env.*
+!.env.example
 
 # Apple model test bridge (built from eval/apple/afm-server.swift)
 eval/apple/afm-server
