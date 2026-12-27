@@ -13,9 +13,18 @@ local LLM: built into the app, or your own LM Studio / Ollama / llama.cpp server
 leaves your machine; at privacy level 1 only bibliography lookups (DOIs, reference strings) do. See
 [DESIGN.md](DESIGN.md).
 
-**Status: Beta.** The deterministic engine and CLI (M1) and the AI layers
-(M2) work; the desktop app (M3) runs from the repository; the app it builds is self-contained, but a signed and
-notarised installer (M4) is not done yet.
+## Download for Mac · Beta
+
+[Download the DMG from GitHub Releases](https://github.com/AlinPintilie/onyourbox-review/releases/latest)
+for **Apple silicon (M1 or newer), macOS 13.3+**. Open the DMG and drag **OnYourBox Paper Review**
+to Applications. Eject the disk image and launch the app from Applications. Python and the
+local AI runtime are included. AI models are optional separate downloads.
+
+The beta uses ad-hoc signing and is not notarized by Apple. Only use the official release.
+Each release includes SHA256SUMS.txt. The app checks GitHub for updates at startup.
+Turn this off in **Settings → App updates** for offline use. **Check for updates** works
+on demand. Choose **Install and restart** to confirm a signed update. Local reviews,
+models and settings stay in your data folder. Browser installations update separately.
 
 > **Not a verdict.** The report points to passages worth checking. It does not prove plagiarism or
 > misconduct, and the AI layers can be wrong. Every finding needs a human reading of the paper and the
@@ -226,6 +235,7 @@ Build the desktop app (macOS only for now; needs Rust: https://rustup.rs, and No
 cd app
 npm install
 npm run dev        # development window, uses engine/.venv
+# Release builds require the matching Tauri signing key in TAURI_SIGNING_PRIVATE_KEY.
 npm run build      # OnYourBox Paper Review.app + .dmg in src-tauri/target/release/bundle/
 ```
 
@@ -242,6 +252,16 @@ the repository, `llama-server` is taken from `ONYOURBOX_REVIEW_LLAMA_SERVER` or 
 
 The development build starts the engine from `engine/.venv`; set `ONYOURBOX_REVIEW_ENGINE` to use another
 `onyourbox-review` executable.
+
+### Publishing macOS updates
+
+Bump the version in the Tauri config, Cargo package and lock, npm package and lock,
+engine pyproject and Python package. Merging the config change into `main` triggers
+the Release macOS workflow. It skips existing releases. Maintainers can also run it
+manually on `main`. The `macos-release` environment must have the dedicated
+`TAURI_SIGNING_PRIVATE_KEY` secret. Its public counterpart is in the Tauri config.
+Keep a protected backup of the private key outside this repository. A different
+key cannot update existing installations.
 
 ## Evaluation
 

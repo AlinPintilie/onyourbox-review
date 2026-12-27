@@ -546,11 +546,42 @@ $("#llm-save").addEventListener("click", async () => {
   b.disabled = false; b.textContent = "Test and use this server";
 });
 
+// Desktop updates. Settings live in the app home because the local port changes on restart.
+window.reviewUpdate = (stage, message) => {
+  const available = stage === "available";
+  $("#update-status").textContent = message;
+  $("#check-update").disabled = ["checking", "installing"].includes(stage);
+  $("#install-update").hidden = !available;
+  $("#update-badge").hidden = !available;
+  if (stage === "installing") document.querySelector(".shell").inert = true;
+  else document.querySelector(".shell").inert = false;
+};
+async function requestUpdate(install) {
+  window.reviewUpdate("checking", "Checking GitHub…");
+  try {
+    await api("desktop-update", {method:"POST", body:{install}});
+  } catch (e) { window.reviewUpdate("error", e.message); }
+}
+async function setupUpdates() {
+  if (!state.status.desktop_version) return;
+  $("#updates").hidden = false;
+  $("#check-update").onclick = () => requestUpdate(false);
+  $("#install-update").onclick = () => requestUpdate(true);
+  const auto = $("#auto-update");
+  auto.checked = state.status.auto_update;
+  auto.onchange = async () => {
+    try {
+      await api("desktop-update", {method:"POST", body:{automatic:auto.checked}});
+    } catch (e) { auto.checked = !auto.checked; window.reviewUpdate("error", e.message); }
+  };
+  if (auto.checked) await requestUpdate(false);
+}
 // ---- start ----------------------------------------------------------------------------------------
 (async () => {
   try {
     await loadStatus();
     await loadRuns();
+    setupUpdates();
     for (const k of ["paper", "sources", "prior"]) setPath(k, k === "sources" ? localStorage.getItem("pr-last-" + k) || "" : "");
     const hash = location.hash.slice(1);
     const running = state.runs.find((r) => r.status === "running" || r.status === "queued");

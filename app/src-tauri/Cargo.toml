@@ -1,6 +1,6 @@
 [package]
 name = "onyourbox-review"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local, evidence-first review of scientific papers"
 license = "Apache-2.0"
 edition = "2021"
@@ -9,7 +9,10 @@ edition = "2021"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+serde_json = "1"
 tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-updater = "2"
 
 [profile.release]
 codegen-units = 1
