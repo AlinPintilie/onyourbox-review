@@ -14,7 +14,7 @@ from pathlib import Path
 from ..model import Document
 from ..review.findings import SEVERITY_ORDER, Finding, Severity
 
-AUTHOR, INITIALS = "Tandem Review", "TR"
+AUTHOR, INITIALS = "OnYourBox Review", "OYB"
 
 
 _CTRL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
@@ -47,7 +47,7 @@ def _comment_text(f: Finding) -> str:
         page = f", p. {ev.page}" if ev.page else ""
         lines.append(f"Source ({ev.label}{page}): “{_clip(ev.text, 300)}”")
     tag = f"{who}, {f.layer}" + (f", confidence {f.confidence:.0%}" if f.origin == "ai" and f.kind != "editorial" else "")
-    lines.append(f"— tandem-review ({tag}) #{f.id}")
+    lines.append(f"— OnYourBox Review ({tag}) #{f.id}")
     return "\n".join(x for x in lines if x)
 
 

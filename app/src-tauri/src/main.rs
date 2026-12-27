@@ -1,17 +1,17 @@
-// Tandem Review desktop shell.
+// OnYourBox Review desktop shell.
 //
-// Starts the review engine (`tandem-review serve`) as a child process, waits for its
-// "TANDEM_REVIEW_READY <url>" line and points the window at that local URL. The engine listens on
+// Starts the review engine (`onyourbox-review serve`) as a child process, waits for its
+// "ONYOURBOX_REVIEW_READY <url>" line and points the window at that local URL. The engine listens on
 // 127.0.0.1 with a per-session token; it stops when this app quits (and, as a safety net, when its
 // stdin closes, e.g. after a crash of the shell).
 //
 // Engine lookup order:
-//   1. TANDEM_REVIEW_ENGINE (path to the `tandem-review` executable)
-//   2. the bundled engine: <Resources>/engine/tandem-review (PyInstaller build, M4)
-//   3. development: engine/.venv/bin/tandem-review in the repository (set at build time)
+//   1. ONYOURBOX_REVIEW_ENGINE (path to the `onyourbox-review` executable)
+//   2. the bundled engine: <Resources>/engine/onyourbox-review (PyInstaller build, M4)
+//   3. development: engine/.venv/bin/onyourbox-review in the repository (set at build time)
 //
 // The built-in AI runtime, llama.cpp's llama-server, is bundled at <Resources>/llama/llama-server
-// (app/scripts/fetch-llama.sh) and passed to the engine as TANDEM_REVIEW_LLAMA_SERVER.
+// (app/scripts/fetch-llama.sh) and passed to the engine as ONYOURBOX_REVIEW_LLAMA_SERVER.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -30,14 +30,14 @@ struct Engine {
 }
 
 fn engine_path(app: &tauri::AppHandle) -> Option<PathBuf> {
-    if let Ok(p) = std::env::var("TANDEM_REVIEW_ENGINE") {
+    if let Ok(p) = std::env::var("ONYOURBOX_REVIEW_ENGINE").or_else(|_| std::env::var("TANDEM_REVIEW_ENGINE")) {
         let p = PathBuf::from(p);
         if p.exists() {
             return Some(p);
         }
     }
     if let Ok(res) = app.path().resource_dir() {
-        let exe = if cfg!(windows) { "tandem-review.exe" } else { "tandem-review" };
+        let exe = if cfg!(windows) { "onyourbox-review.exe" } else { "onyourbox-review" };
         let p = res.join("engine").join(exe);
         if p.exists() {
             return Some(p);
@@ -46,7 +46,7 @@ fn engine_path(app: &tauri::AppHandle) -> Option<PathBuf> {
     // development builds only: release binaries must not carry a path from the build machine
     #[cfg(debug_assertions)]
     {
-        let dev = PathBuf::from(env!("TANDEM_REVIEW_DEV_ENGINE"));
+        let dev = PathBuf::from(env!("ONYOURBOX_REVIEW_DEV_ENGINE"));
         if dev.exists() {
             return Some(dev);
         }
@@ -79,7 +79,7 @@ fn json_string(s: &str) -> String {
 fn start_engine(app: &tauri::AppHandle) {
     let win = app.get_webview_window("main").expect("main window");
     let Some(exe) = engine_path(app) else {
-        show_error(&win, "The review engine was not found. Set TANDEM_REVIEW_ENGINE to the path of the `tandem-review` executable.");
+        show_error(&win, "The review engine was not found. Set ONYOURBOX_REVIEW_ENGINE to the path of the `onyourbox-review` executable.");
         return;
     };
     let mut cmd = Command::new(&exe);
@@ -87,11 +87,12 @@ fn start_engine(app: &tauri::AppHandle) {
         let exe = if cfg!(windows) { "llama-server.exe" } else { "llama-server" };
         let llama = res.join("llama").join(exe);
         if llama.exists() {
-            cmd.env("TANDEM_REVIEW_LLAMA_SERVER", llama);
+            cmd.env("ONYOURBOX_REVIEW_LLAMA_SERVER", llama);
         }
     }
     let spawned = cmd
         .args(["serve", "--port", "0"])
+        .env("ONYOURBOX_REVIEW_PARENT_STDIN", "1")
         .env("TANDEM_REVIEW_PARENT_STDIN", "1")
         .env("PYTHONUNBUFFERED", "1")
         .stdin(Stdio::piped())
@@ -134,7 +135,7 @@ fn start_engine(app: &tauri::AppHandle) {
         let errlog = errlog.clone();
         std::thread::spawn(move || {
             for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-                if let Some(url) = line.strip_prefix("TANDEM_REVIEW_READY ") {
+                if let Some(url) = line.strip_prefix("ONYOURBOX_REVIEW_READY ").or_else(|| line.strip_prefix("TANDEM_REVIEW_READY ")) {
                     match Url::parse(url.trim()) {
                         Ok(u) => {
                             ready.store(true, std::sync::atomic::Ordering::SeqCst);

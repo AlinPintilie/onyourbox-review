@@ -113,11 +113,11 @@ def test_capture_records_answered_calls_only_when_enabled(tmp_path, monkeypatch)
     monkeypatch.setattr(c, "fingerprint", lambda m: "fp")
     monkeypatch.setattr(c._http, "post", lambda url, json=None: _Resp({"choices": [{"message": {"content": '{"ok": true}'}}]}))
     schema = {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"]}
-    monkeypatch.delenv("TANDEM_REVIEW_CAPTURE", raising=False)
+    monkeypatch.delenv("ONYOURBOX_REVIEW_CAPTURE", raising=False)
     c.chat_json("t", "1", "sys", "user0", schema)  # capture off: nothing written
     out = tmp_path / "cap.jsonl"
-    monkeypatch.setenv("TANDEM_REVIEW_CAPTURE", str(out))
-    monkeypatch.setenv("TANDEM_REVIEW_CAPTURE_TAG", "PMC1")
+    monkeypatch.setenv("ONYOURBOX_REVIEW_CAPTURE", str(out))
+    monkeypatch.setenv("ONYOURBOX_REVIEW_CAPTURE_TAG", "PMC1")
     c.chat_json("t", "1", "sys", "user1", schema)
     c.chat_json("t", "1", "sys", "user1", schema)  # cache hit is recorded too
     lines = [json.loads(x) for x in out.read_text().splitlines()]

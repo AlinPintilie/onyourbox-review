@@ -41,7 +41,7 @@ def check(
                                 help="0 offline; 1 bibliography lookups (default); 2 content search (not implemented yet)."),
     fetch_missing: bool = typer.Option(False, "--fetch-missing", help="Download open-access PDFs of cited sources that are missing (privacy >= 1)."),
     all_library: bool = typer.Option(False, "--all-library", help="Compare against every source in the library, not just this run's."),
-    library: Optional[Path] = typer.Option(None, "--library", help="Library folder (default ~/.tandem-review/library)."),
+    library: Optional[Path] = typer.Option(None, "--library", help="Library folder (default ~/.onyourbox-review/library)."),
     min_words: int = typer.Option(8, "--min-words", help="Ignore matches shorter than this many words."),
     contact_email: Optional[str] = typer.Option(None, "--contact-email", help="Optional e-mail for Crossref's polite pool."),
     no_ai: bool = typer.Option(False, "--no-ai", help="Deterministic checks only (no LLM)."),
@@ -117,7 +117,7 @@ def llm_setup(
     tier: str = typer.Option("medium", "--tier", help="small (<=8B) | medium (<=30B) | large."),
     embed_url: str = typer.Option("", "--embed-url", help="Separate server for embeddings (optional)."),
 ):
-    """Detect the models on your server, test them and save ~/.tandem-review/llm.yaml."""
+    """Detect the models on your server, test them and save ~/.onyourbox-review/llm.yaml."""
     from .ai.client import LLMClient
 
     cfg = LLMConfig(base_url=url, tier=tier, embed_base_url=embed_url)
@@ -149,7 +149,7 @@ def llm_test():
 
     cfg = load_llm_config()
     if not cfg:
-        typer.echo("No LLM configured; run `tandem-review llm setup`.", err=True)
+        typer.echo("No LLM configured; run `onyourbox-review llm setup`.", err=True)
         raise typer.Exit(1)
     client = LLMClient(cfg, default_home() / "llm_cache.sqlite3")
     _llm_test(client)

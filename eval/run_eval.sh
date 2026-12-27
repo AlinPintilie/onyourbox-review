@@ -7,7 +7,7 @@ set -euo pipefail
 PMCID="${1:-PMC11646158}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PY="$ROOT/engine/.venv/bin/python"
-CLI="$ROOT/engine/.venv/bin/tandem-review"
+CLI="$ROOT/engine/.venv/bin/onyourbox-review"
 D="$ROOT/eval/data/$PMCID"
 LIB="$ROOT/eval/data/library"
 BUCKET="https://pmc-oa-opendata.s3.amazonaws.com"
@@ -20,7 +20,7 @@ mkdir -p "$D/sources" "$D/sources-injected" "$ROOT/eval/runs"
 
 "$PY" "$ROOT/eval/jats_to_docx.py" "$D/paper.xml" "$D/paper.docx"
 common=(--profile medical-narrative-review --fetch-missing --library "$LIB")
-# AI layers run when an LLM is configured (`tandem-review llm setup`); NO_AI=1 forces deterministic only
+# AI layers run when an LLM is configured (`onyourbox-review llm setup`); NO_AI=1 forces deterministic only
 ai=()
 [ "${NO_AI:-0}" = "1" ] && ai=(--no-ai)
 "$CLI" check "$D/paper.pdf" -s "$D/sources" "${common[@]}" --no-ai -o "$ROOT/eval/runs/pdf-clean"

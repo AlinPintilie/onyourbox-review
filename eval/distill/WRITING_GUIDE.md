@@ -1,7 +1,7 @@
 # Writing training examples from an article
 
 You read one scientific article (`eval/data/distill/articles/<id>.json`) and write training examples for a small
-model that will run inside the tandem-review app. The model learns four narrow tasks from you. Your answers are the
+model that will run inside the onyourbox-review app. The model learns four narrow tasks from you. Your answers are the
 ground truth, so they must be exactly right. Quality matters far more than quantity.
 
 The article file has `title`, `paragraphs` (body text with `section`) and `chunks`: ~90-word passages with an id

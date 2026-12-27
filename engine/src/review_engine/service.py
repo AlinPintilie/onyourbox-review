@@ -1,6 +1,6 @@
 """One review, end to end: options -> run -> report.html + run.json + annotated copy + summary.
 
-Shared by the CLI (`tandem-review check`) and the local server used by the desktop app.
+Shared by the CLI (`onyourbox-review check`) and the local server used by the desktop app.
 """
 
 from __future__ import annotations

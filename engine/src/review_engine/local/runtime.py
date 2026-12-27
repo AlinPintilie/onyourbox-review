@@ -33,9 +33,9 @@ class RuntimeMissing(RuntimeError):
 
 
 def server_binary() -> Path | None:
-    """llama-server: TANDEM_REVIEW_LLAMA_SERVER, next to the frozen engine (app bundle), or on PATH (development)."""
+    """llama-server: ONYOURBOX_REVIEW_LLAMA_SERVER, next to the frozen engine (app bundle), or on PATH (development)."""
     exe = "llama-server.exe" if sys.platform == "win32" else "llama-server"
-    env = os.environ.get("TANDEM_REVIEW_LLAMA_SERVER")
+    env = (os.environ.get("ONYOURBOX_REVIEW_LLAMA_SERVER") or os.environ.get("TANDEM_REVIEW_LLAMA_SERVER"))
     candidates = [Path(env)] if env else []
     if getattr(sys, "frozen", False):
         base = Path(sys.executable).resolve().parent

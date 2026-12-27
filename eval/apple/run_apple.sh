@@ -7,7 +7,7 @@ set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 PY="$ROOT/engine/.venv/bin/python"
-CLI="$ROOT/engine/.venv/bin/tandem-review"
+CLI="$ROOT/engine/.venv/bin/onyourbox-review"
 D="$ROOT/eval/data/PMC11646158"
 REF="${REF:-$ROOT/eval/runs/ref-gemma26b-current/run.json}"
 TIER="${TIER:-medium}"
@@ -51,7 +51,7 @@ YAML
 
 out="$ROOT/eval/runs/apple-$TAG"
 echo "### apple-fm  tier=$TIER parallel=$PAR embed=$EMBED guardrails=${AFM_GUARDRAILS:-default}  ($(date +%H:%M))"
-TANDEM_REVIEW_HOME="$HOME_DIR" /usr/bin/time -p "$CLI" check "$D/paper-injected.docx" -s "$D/sources-injected" \
+ONYOURBOX_REVIEW_HOME="$HOME_DIR" /usr/bin/time -p "$CLI" check "$D/paper-injected.docx" -s "$D/sources-injected" \
     --profile medical-narrative-review --fetch-missing --library "$ROOT/eval/data/library" -o "$out" 2>&1 \
     | grep -E "^(Similarity|Findings|AI:|WARNING|real)" | head -8
 echo "bridge stats: $(curl -s localhost:8093/stats)"

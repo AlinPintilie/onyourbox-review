@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Tandem Review",
+  "productName": "OnYourBox Review",
   "version": "0.1.0",
-  "identifier": "org.tandemreview.desktop",
+  "identifier": "com.onyourbox.review",
   "build": {
     "frontendDist": "../dist"
   },
@@ -10,7 +10,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Tandem Review",
+        "title": "OnYourBox Review",
         "width": 1320,
         "height": 880,
         "minWidth": 900,

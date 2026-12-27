@@ -1,6 +1,6 @@
-# Design — Tandem Review, local paper review & plagiarism checker
+# Design — OnYourBox Review, local paper review & plagiarism checker
 
-> Name: Tandem Review (`tandem-review`), chosen 2026-12-27; formerly `paper-review`. Status: **v0.2**, 2026-11-30 — M1 implemented.
+> OnYourBox Review (`onyourbox-review`). Status: **v0.2**, 2026-11-30 — M1 implemented.
 > This document records the decisions agreed so far. Change it before changing the code.
 
 ## 1. What it is
@@ -324,7 +324,7 @@ Project licence: **Apache-2.0**.
 ## 14. Repository layout
 
 ```
-tandem-review/
+onyourbox-review/
   DESIGN.md
   engine/
     pyproject.toml
@@ -411,8 +411,8 @@ AI layers implemented in `engine/src/review_engine/ai/`:
   Temperature 0, seed 7. SQLite cache keyed by sha256(model fingerprint + task + prompt version + full
   request); embeddings cached per text. The model fingerprint comes from the server's model metadata
   (LM Studio `/api/v0/models`, Ollama `/api/show`). Every call goes into the audit trail (`run.json` → `ai`).
-- Connection: `tandem-review llm setup --url …` lists the server's models, picks a chat model and an
-  embedding model (by name), tests both and saves `~/.tandem-review/llm.yaml`. Embeddings may come from a
+- Connection: `onyourbox-review llm setup --url …` lists the server's models, picks a chat model and an
+  embedding model (by name), tests both and saves `~/.onyourbox-review/llm.yaml`. Embeddings may come from a
   separate server (`embed_base_url`). No embedding model ⇒ lexical retrieval only, no paraphrase/translation layer.
 - `verify.py` — every span the model quotes (paper or source) must be located in the text (exact,
   normalised, or fuzzy ≥ 90–97 depending on the task); unanchored output is dropped and counted.
@@ -424,7 +424,7 @@ AI layers implemented in `engine/src/review_engine/ai/`:
   paraphrase/translation (L3; embedding candidates ≥ 0.80 cosine, sentences already matched by L1
   excluded, LLM verdict), editorial review per paragraph and reviewer comments per section (L4), and a
   reviewer report drafted only from verified findings (no recommendation unless asked).
-- Prompts: `prompts/<lang>/<task>.yaml` (Jinja2, versioned), user overrides in `~/.tandem-review/prompts/`.
+- Prompts: `prompts/<lang>/<task>.yaml` (Jinja2, versioned), user overrides in `~/.onyourbox-review/prompts/`.
 - Outputs: annotated DOCX (Word comments on the exact span; runs are split, formatting kept) and
   annotated PDF (highlights with the comment as pop-up text), plus report tabs “Reviewer report” and
   “Citations” (every checked statement with verdict and verified evidence) and an AI audit table.
@@ -463,18 +463,18 @@ cache makes reruns reproducible (`max_tokens` is not part of the cache key).
 
 ## 17c. M3 status (in progress, 2026-12-01)
 
-- `server.py` — `tandem-review serve`: stdlib HTTP server on 127.0.0.1, free port, per-session token
+- `server.py` — `onyourbox-review serve`: stdlib HTTP server on 127.0.0.1, free port, per-session token
   (header or query), Host-header check against DNS rebinding, JSON API, Server-Sent Events for progress,
   a single worker thread (reviews are queued), cooperative cancel (checked at every progress step and
-  between AI calls), history in `~/.tandem-review/runs/<id>/` (meta.json + outputs). Native file/folder
+  between AI calls), history in `~/.onyourbox-review/runs/<id>/` (meta.json + outputs). Native file/folder
   dialogs via AppleScript on macOS; other platforms type a path (Tauri dialogs later).
 - `service.py` — one review end to end (options → run → report, run.json, annotated copy, summary),
   shared by `check` and the server.
 - `ui/` — plain HTML/CSS/JS, no build step, light/dark: new review, live progress, result with the report
   embedded, history, LLM settings (detect, test, save).
-- `app/` — Tauri v2 shell: starts the engine, waits for `TANDEM_REVIEW_READY <url>`, navigates the window
+- `app/` — Tauri v2 shell: starts the engine, waits for `ONYOURBOX_REVIEW_READY <url>`, navigates the window
   there, stops the engine on exit (and the engine exits when the shell's pipe closes).
-- Built with Rust 1.100 / Tauri 2.13: `Tandem Review.app` (4.3 MB) and a .dmg; verified that the window
+- Built with Rust 1.100 / Tauri 2.13: `OnYourBox Review.app` (4.3 MB) and a .dmg; verified that the window
   loads the UI from the engine and that the engine stops when the app is killed.
 - To do: open external links (DOIs) in the system browser, drag-and-drop of files, a self-contained
   engine bundle (PyInstaller, M4) so the app runs without the repository's virtualenv.
@@ -506,7 +506,7 @@ embedding model is CLIP-style and was not suitable for text-to-text). Scripts: `
 
 - `catalog.py`: the offered files, pinned to a Hugging Face revision and sha256; all Apache-2.0 / MIT.
 - `hardware.py`: memory (rounded to the marketed size) → recommended model.
-- `store.py`: a model already on the computer is used in place: `~/.tandem-review/models`, LM Studio's
+- `store.py`: a model already on the computer is used in place: `~/.onyourbox-review/models`, LM Studio's
   folders (same file name and size), Ollama's blobs (same sha256, or a manifest under a known name).
   Otherwise one resumable download from huggingface.co, checked against the sha256 before use.
 - `runtime.py`: for each review, two `llama-server` processes on free 127.0.0.1 ports (chat; bge-m3 with
@@ -516,7 +516,7 @@ embedding model is CLIP-style and was not suitable for text-to-text). Scripts: `
   Download / Use, other models, "No AI" and, folded, "Use my own AI server".
 - Bundling: `app/scripts/fetch-llama.sh` puts a pinned official llama.cpp release (b12445, sha256-checked)
   with only the libraries `llama-server` loads into `app/src-tauri/resources/llama/` (~30 MB); the shell
-  passes it to the engine as `TANDEM_REVIEW_LLAMA_SERVER`. For notarisation these files must be signed with
+  passes it to the engine as `ONYOURBOX_REVIEW_LLAMA_SERVER`. For notarisation these files must be signed with
   the app's identity (M4).
 
 **Safer sharing.** The licence of each open-access copy is recorded from Europe PMC when it is downloaded
@@ -689,9 +689,9 @@ support, triage, paraphrase verdicts only), if it is worth the maintenance. That
    first launch from our own release, checked by sha256 as now. Memory: ~2–4 GB in use during a review, so
    8 GB Macs work. The same runtime also covers Intel Macs (CPU only, slow) and Windows/Linux, if wanted.
 
-**Step 1 tooling.** `TANDEM_REVIEW_CAPTURE=<file.jsonl>` (off by default, not part of the cache key) makes the
+**Step 1 tooling.** `ONYOURBOX_REVIEW_CAPTURE=<file.jsonl>` (off by default, not part of the cache key) makes the
 client append every answered call (task, prompt version, system and user messages, schema, parsed answer,
-cached or not) to a file; `TANDEM_REVIEW_CAPTURE_TAG` labels the lines. `eval/distill/teacher.sh` reviews the
+cached or not) to a file; `ONYOURBOX_REVIEW_CAPTURE_TAG` labels the lines. `eval/distill/teacher.sh` reviews the
 open-access papers of `eval/data/citations/` with the teacher (own home, library and cache under
 `eval/data/distill/`, resumable, the evaluation paper PMC11646158 excluded, never `Test/`).
 `eval/distill/build_dataset.py` filters the answers per task with the engine's own span checks, orders the

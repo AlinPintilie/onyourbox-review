@@ -11,7 +11,7 @@ then one example per line:
   {"task": "uncited_claims", "lang": "en"|"ro", "section": "...", "paragraph": "...", "answer": {"claims": [...]}}
 Passages are the article's own ~90-word chunks (ids from articles/<id>.json), so prompts look exactly like the ones
 the engine builds. The prompts are rendered with the engine's templates; the output has the same format as
-TANDEM_REVIEW_CAPTURE files, so build_dataset.py filters, orders and splits them like any teacher's answers.
+ONYOURBOX_REVIEW_CAPTURE files, so build_dataset.py filters, orders and splits them like any teacher's answers.
 
 Also adds "wrong citation" examples automatically: a claim written for one article shown with passages of an
 unrelated open-access paper (eval/data/distill/library) → evidence "", same_topic false, verdict not_found.

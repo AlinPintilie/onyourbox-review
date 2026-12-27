@@ -17,7 +17,7 @@ from test_server import call, srv  # noqa: F401  (fixture)
 @pytest.fixture()
 def tiny(tmp_path, monkeypatch):
     """A catalog of small fake files, a fake home and no LM Studio / Ollama folders."""
-    monkeypatch.setenv("TANDEM_REVIEW_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("ONYOURBOX_REVIEW_HOME", str(tmp_path / "home"))
     monkeypatch.setenv("OLLAMA_MODELS", str(tmp_path / "ollama"))
     monkeypatch.setattr(Path, "home", lambda: tmp_path / "user")
     import hashlib
@@ -65,7 +65,7 @@ def test_find_in_own_folder_lmstudio_and_ollama(tiny, tmp_path):
     own = store.models_dir() / fake.file
     own.parent.mkdir(parents=True)
     own.write_bytes(data)
-    assert store.find(fake.id).where == "Tandem Review"
+    assert store.find(fake.id).where == "OnYourBox Review"
     assert store.remove(fake.id) and not own.exists() and blob.exists()
 
 
@@ -163,7 +163,7 @@ def test_left_over_builtin_servers_are_stopped(tmp_path, monkeypatch):
 
     from review_engine.local import runtime
 
-    monkeypatch.setenv("TANDEM_REVIEW_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("ONYOURBOX_REVIEW_HOME", str(tmp_path / "home"))
     other = subprocess.Popen(["/bin/sleep", "30"])  # an unrelated process whose pid was reused
     left = subprocess.Popen(["/x/llama-server", "30"], executable="/bin/sleep")  # left by a killed engine
     d = tmp_path / "home" / "run"

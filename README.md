@@ -1,4 +1,8 @@
-# Tandem Review
+<img src="engine/src/review_engine/ui/mark.svg" width="64" alt="">
+
+# OnYourBox Review
+
+**Review research papers with evidence you can inspect.**
 
 [![tests](../../actions/workflows/tests.yml/badge.svg)](../../actions/workflows/tests.yml)
 [![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
@@ -96,8 +100,8 @@ review and stops it afterwards. How the models were chosen: [DESIGN.md §17d](DE
 model (`bge-m3`), then:
 
 ```bash
-engine/.venv/bin/tandem-review llm setup --url http://localhost:1234/v1   # detects, tests and saves the models
-engine/.venv/bin/tandem-review llm test
+engine/.venv/bin/onyourbox-review llm setup --url http://localhost:1234/v1   # detects, tests and saves the models
+engine/.venv/bin/onyourbox-review llm test
 ```
 
 Without an embedding model the paraphrase/translation check is skipped and source search is lexical
@@ -114,8 +118,12 @@ python3.12 -m venv .venv
 
 ## Use
 
+Existing installations keep their saved checks, AI settings and source library. The engine
+uses the previous data directory when the new one does not exist. Set `ONYOURBOX_REVIEW_HOME`
+to select a directory explicitly. The previous command remains available as an alias.
+
 ```bash
-engine/.venv/bin/tandem-review check my-paper.docx \
+engine/.venv/bin/onyourbox-review check my-paper.docx \
   --sources ./my-sources \           # PDFs of the cited works (any file names)
   --profile medical-narrative-review \
   --fetch-missing \                  # download open-access PDFs of missing sources
@@ -125,26 +133,26 @@ open review/report.html
 
 Options: `--privacy 0` (fully offline), `--prior DIR` (your earlier works), `--all-library` (compare
 against every source ever indexed), `--min-words N`. Sources are indexed once into
-`~/.tandem-review/library` and reused.
+`~/.onyourbox-review/library` and reused.
 
 Output: `report.html` (self-contained) and `run.json` (everything, incl. run manifest and network log).
 Same input + same configuration ⇒ identical results.
 
 ## Desktop app (M3)
 
-The app is a thin Tauri window around the same engine: the engine runs `tandem-review serve` on
+The app is a thin Tauri window around the same engine: the engine runs `onyourbox-review serve` on
 127.0.0.1 (free port, per-session token) and serves the UI; the window shows it. It is kept deliberately
 simple: **Check a paper** (paper, optional folder of cited PDFs, type of paper, AI on/off; everything else under
 *Advanced*), a step-by-step progress view, and the result with one main action (**Open in Word with
 comments**), **Share…** (a .zip for colleagues) and a small menu for the rest. The report opens on a
 **Summary** that says what to fix first (findings grouped as *Fix*, *Check*, *Optional*; language suggestions
 hidden until asked for), then **Paper** (the text with highlights and Previous / Next), **Reviewer comments**
-and **Sources**. Settings holds the local AI connection. Checks are kept in `~/.tandem-review/runs/`.
+and **Sources**. Settings holds the local AI connection. Checks are kept in `~/.onyourbox-review/runs/`.
 
 Without building anything, the same UI runs in your browser:
 
 ```bash
-engine/.venv/bin/tandem-review serve --open
+engine/.venv/bin/onyourbox-review serve --open
 ```
 
 Build the desktop app (macOS only for now; needs Rust: https://rustup.rs, and Node for the Tauri CLI):
@@ -153,16 +161,16 @@ Build the desktop app (macOS only for now; needs Rust: https://rustup.rs, and No
 cd app
 npm install
 npm run dev        # development window, uses engine/.venv
-npm run build      # Tandem Review.app + .dmg in src-tauri/target/release/bundle/
+npm run build      # OnYourBox Review.app + .dmg in src-tauri/target/release/bundle/
 ```
 
 Both first run `scripts/fetch-llama.sh`, which puts a pinned, checksum-verified llama.cpp release
 (`llama-server`, MIT) into `src-tauri/resources/llama/` for the built-in AI. When running the engine from
-the repository, `llama-server` is taken from `TANDEM_REVIEW_LLAMA_SERVER` or the `PATH`
+the repository, `llama-server` is taken from `ONYOURBOX_REVIEW_LLAMA_SERVER` or the `PATH`
 (`brew install llama.cpp`).
 
-The development build starts the engine from `engine/.venv`; set `TANDEM_REVIEW_ENGINE` to use another
-`tandem-review` executable. A self-contained bundle (engine frozen with PyInstaller) is part of M4.
+The development build starts the engine from `engine/.venv`; set `ONYOURBOX_REVIEW_ENGINE` to use another
+`onyourbox-review` executable. A self-contained bundle (engine frozen with PyInstaller) is part of M4.
 
 ## Evaluation
 
@@ -184,7 +192,7 @@ cd eval && ../engine/.venv/bin/python citations.py fetch
 
 The AI task `citations` (on by default when a model is set) links only the citations the rules could not.
 
-A paper can also be checked from a link: `tandem-review check https://doi.org/10.1371/journal.pone.0285815`
+A paper can also be checked from a link: `onyourbox-review check https://doi.org/10.1371/journal.pone.0285815`
 (or paste the link in the app). The article's PDF, or its open-access copy from PubMed Central, is downloaded.
 
 Sources can be PDFs, Word files or web pages saved from the browser (.html). With "Look up references online",

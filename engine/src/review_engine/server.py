@@ -3,7 +3,7 @@
 Listens on 127.0.0.1 only, on a free port, and every API/file request needs the per-session token
 (header ``X-Token`` or ``?token=``). The Host header is checked against the bound address, which
 blocks DNS-rebinding pages. Reviews run one at a time in a worker thread; progress is streamed to
-the UI. Results live in ``~/.tandem-review/runs/<id>/`` (report.html, run.json, annotated copy).
+the UI. Results live in ``~/.onyourbox-review/runs/<id>/`` (report.html, run.json, annotated copy).
 
 Only the standard library is used, so the engine keeps its small dependency set.
 """
@@ -286,7 +286,7 @@ class App:
 
 def make_handler(app: App):
     class H(BaseHTTPRequestHandler):
-        server_version = "tandem-review"
+        server_version = "onyourbox-review"
         protocol_version = "HTTP/1.1"
 
         def log_message(self, fmt, *args):  # quiet
@@ -639,7 +639,7 @@ def ai_status(downloads: Downloads) -> dict:
         f = store.find(m.id)
         models.append({"id": m.id, "label": m.label, "size": m.size, "min_ram_gb": m.min_ram_gb, "ram_gb": m.ram_gb,
                        "note": m.note, "licence": m.licence, "found": f.where if f else None,
-                       "removable": bool(f and f.where == "Tandem Review"), "fits": hw["ram_gb"] >= m.min_ram_gb})
+                       "removable": bool(f and f.where == "OnYourBox Review"), "fits": hw["ram_gb"] >= m.min_ram_gb})
     emb = store.find(EMBED.id)
     return {"hardware": hw, "recommended": rec.id if rec else None, "runtime": server_binary() is not None,
             "source": cur.source, "model": cur.model if cur.source == "builtin" else None,
@@ -699,13 +699,13 @@ def serve(host: str = "127.0.0.1", port: int = 0, token: str | None = None, open
     real_port = httpd.server_address[1]
     app.allowed_hosts = {f"{h}:{real_port}" for h in (host, "127.0.0.1", "localhost")}
     url = f"http://127.0.0.1:{real_port}/?token={token}"
-    print(f"TANDEM_REVIEW_READY {url}", flush=True)
+    print(f"ONYOURBOX_REVIEW_READY {url}", flush=True)
     if open_browser:
         import webbrowser
 
         webbrowser.open(url)
     # the desktop shell keeps our stdin open; when it goes away (crash, force quit), stop too
-    if os.environ.get("TANDEM_REVIEW_PARENT_STDIN") == "1":
+    if (os.environ.get("ONYOURBOX_REVIEW_PARENT_STDIN") or os.environ.get("TANDEM_REVIEW_PARENT_STDIN")) == "1":
         def watch():
             try:
                 while sys.stdin.read(1):

@@ -5,4 +5,4 @@
 [data-question] del, [data-question] ins { display: block; margin: 6px 0; padding: 7px; border-radius: 5px; white-space: pre-wrap; }
 [data-question] del { background: rgba(235,65,58,.12); }
 [data-question] ins { background: rgba(48,180,90,.16); text-decoration: none; }
-[data-question] .btn[data-choice=save], [data-question] .btn[data-choice=apply] { background: #1265c5; color: white; }
+[data-question] .btn[data-choice=save], [data-question] .btn[data-choice=apply] { background: var(--accent); color: var(--accent-text); }

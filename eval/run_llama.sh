@@ -5,7 +5,7 @@ set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PY="$ROOT/engine/.venv/bin/python"
-CLI="$ROOT/engine/.venv/bin/tandem-review"
+CLI="$ROOT/engine/.venv/bin/onyourbox-review"
 D="$ROOT/eval/data/PMC11646158"
 REF="${REF:-$ROOT/eval/runs/ref-gemma26b-current/run.json}"
 TIER="${TIER:-medium}"
@@ -41,7 +41,7 @@ for gguf in "$@"; do
   pid=$!
   wait_up 8091 || { echo "chat server failed"; tail "$HOME_DIR/chat.log"; kill $pid; continue; }
   ps -o rss= -p $pid | awk '{printf "server RSS after load: %.1f GB\n", $1/1048576}'
-  TANDEM_REVIEW_HOME="$HOME_DIR" /usr/bin/time -l "$CLI" check "$D/paper-injected.docx" -s "$D/sources-injected" \
+  ONYOURBOX_REVIEW_HOME="$HOME_DIR" /usr/bin/time -l "$CLI" check "$D/paper-injected.docx" -s "$D/sources-injected" \
       --profile medical-narrative-review --fetch-missing --library "$ROOT/eval/data/library" -o "$out" 2>&1 \
       | grep -E "^(Similarity|Findings|AI:|WARNING|real)|maximum resident" | head -8
   ps -o rss= -p $pid | awk '{printf "server RSS after run: %.1f GB\n", $1/1048576}'

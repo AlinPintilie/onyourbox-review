@@ -5,7 +5,7 @@ set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PY="$ROOT/engine/.venv/bin/python"
-CLI="$ROOT/engine/.venv/bin/tandem-review"
+CLI="$ROOT/engine/.venv/bin/onyourbox-review"
 D="$ROOT/eval/data/PMC11646158"
 REF="${REF:-$ROOT/eval/runs/docx-injected/run.json}"
 URL="${LLM_URL:-http://localhost:1235/v1}"

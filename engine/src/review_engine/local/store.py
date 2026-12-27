@@ -1,6 +1,6 @@
 """Model files: where they are, and downloading them.
 
-A model the user already has is used in place, never copied: our own folder (``~/.tandem-review/models``),
+A model the user already has is used in place, never copied: our own folder (``~/.onyourbox-review/models``),
 LM Studio's model folders (same file name and size as the catalog entry) and Ollama's blob store (same
 sha256, or a model Ollama lists under one of the catalog entry's names).
 
@@ -36,7 +36,7 @@ class DownloadError(RuntimeError):
 @dataclass
 class Found:
     path: Path
-    where: str  # "Tandem Review" | "LM Studio" | "Ollama"
+    where: str  # "OnYourBox Review" | "LM Studio" | "Ollama"
     exact: bool  # the very file the catalog pins (sha256 / name+size); else the same model in another build
 
 
@@ -97,7 +97,7 @@ def find(model_id: str) -> Found | None:
     m = BY_ID[model_id]
     own = models_dir() / m.file
     if own.is_file() and own.stat().st_size == m.size:
-        return Found(own, "Tandem Review", True)
+        return Found(own, "OnYourBox Review", True)
     return _in_lmstudio(m) or _in_ollama(m)
 
 
@@ -127,7 +127,7 @@ def download(model_id: str, progress: Callable[[int, int], None] = lambda _d, _t
         raise DownloadError(f"Not enough disk space: {m.label} needs {(m.size - have) / 2**30:.1f} GB, "
                             f"{free / 2**30:.1f} GB free.")
     h = _sha256(part) if have else hashlib.sha256()
-    headers = {"User-Agent": f"tandem-review/{__version__} (open-source local paper checker)"}
+    headers = {"User-Agent": f"onyourbox-review/{__version__} (open-source local paper checker)"}
     if have:
         headers["Range"] = f"bytes={have}-"
     progress(have, m.size)

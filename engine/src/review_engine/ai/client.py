@@ -29,16 +29,16 @@ class LLMError(RuntimeError):
 
 
 # Opt-in record of every answered call (prompt, schema, parsed answer), used to build training data for a small
-# model from a larger "teacher" (DESIGN §17g). Off unless TANDEM_REVIEW_CAPTURE names a .jsonl file; it does not
-# touch the cache key. TANDEM_REVIEW_CAPTURE_TAG labels the lines (e.g. the paper id).
+# model from a larger "teacher" (DESIGN §17g). Off unless ONYOURBOX_REVIEW_CAPTURE names a .jsonl file; it does not
+# touch the cache key. ONYOURBOX_REVIEW_CAPTURE_TAG labels the lines (e.g. the paper id).
 _CAPTURE_LOCK = threading.Lock()
 
 
 def _capture(record: dict) -> None:
-    path = os.environ.get("TANDEM_REVIEW_CAPTURE")
+    path = (os.environ.get("ONYOURBOX_REVIEW_CAPTURE") or os.environ.get("TANDEM_REVIEW_CAPTURE"))
     if not path:
         return
-    record = {"tag": os.environ.get("TANDEM_REVIEW_CAPTURE_TAG", ""), **record}
+    record = {"tag": os.environ.get("ONYOURBOX_REVIEW_CAPTURE_TAG", os.environ.get("TANDEM_REVIEW_CAPTURE_TAG", "")), **record}
     line = json.dumps(record, ensure_ascii=False)
     with _CAPTURE_LOCK, open(path, "a", encoding="utf-8") as f:
         f.write(line + "\n")

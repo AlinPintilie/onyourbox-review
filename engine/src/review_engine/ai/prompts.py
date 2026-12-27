@@ -1,4 +1,4 @@
-"""Prompt templates: ``prompts/<lang>/<task>.yaml`` (Jinja2), user overrides in ~/.tandem-review/prompts.
+"""Prompt templates: ``prompts/<lang>/<task>.yaml`` (Jinja2), user overrides in ~/.onyourbox-review/prompts.
 
 Each file has ``version``, ``system`` and ``user``. Lookup order: user dir/<lang>, packaged/<lang>,
 user dir/en, packaged/en. The version and the rendered text both enter the LLM cache key.

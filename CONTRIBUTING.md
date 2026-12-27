@@ -18,7 +18,7 @@ path of a Chromium executable before running pytest. The tests use a temporary l
 server and generated documents. Keep browser paths and test output outside Git.
 
 The desktop shell (`app/`) needs Rust and Node; see the README. The engine and its browser UI
-(`tandem-review serve --open`) work without it.
+(`onyourbox-review serve --open`) work without it.
 
 ## Ground rules
 

@@ -18,7 +18,7 @@ from ..review.pipeline import RunResult
 from .html import write_report
 
 README = """Review of: {title}
-Created by Tandem Review on {created}.
+Created by OnYourBox Review on {created}.
 
   report.html   the full report: open it in any web browser (no installation needed)
   {annotated}

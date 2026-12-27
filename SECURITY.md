@@ -6,7 +6,7 @@ not in a public issue. We aim to reply within a week.
 
 In scope, among others:
 
-- the local server (`tandem-review serve`): token checks, Host-header checks, path handling for run
+- the local server (`onyourbox-review serve`): token checks, Host-header checks, path handling for run
   files and library PDFs;
 - anything that could send a paper's text, file paths or settings to the network contrary to the
   configured privacy level;

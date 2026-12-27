@@ -19,7 +19,7 @@ import httpx
 
 from .. import __version__
 
-USER_AGENT = f"tandem-review/{__version__} (open-source local paper checker)"
+USER_AGENT = f"onyourbox-review/{__version__} (open-source local paper checker)"
 
 
 class PrivacyError(RuntimeError):

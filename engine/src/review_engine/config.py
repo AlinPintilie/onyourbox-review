@@ -20,7 +20,12 @@ from .review.findings import Severity
 
 
 def default_home() -> Path:
-    return Path(os.environ.get("TANDEM_REVIEW_HOME", Path.home() / ".tandem-review"))
+    override = os.environ.get("ONYOURBOX_REVIEW_HOME") or os.environ.get("TANDEM_REVIEW_HOME")
+    if override:
+        return Path(override)
+    home = Path.home() / ".onyourbox-review"
+    previous = Path.home() / ".tandem-review"
+    return previous if not home.exists() and previous.is_dir() else home
 
 
 class SimilarityConfig(BaseModel):

@@ -1,5 +1,5 @@
 [package]
-name = "tandem-review"
+name = "onyourbox-review"
 version = "0.1.0"
 description = "Local, evidence-first review of scientific papers"
 license = "Apache-2.0"

@@ -10,7 +10,7 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-CLI="$ROOT/engine/.venv/bin/tandem-review"
+CLI="$ROOT/engine/.venv/bin/onyourbox-review"
 LMS="${LMS:-$HOME/.lmstudio/bin/lms}"
 TEACHER="${TEACHER:-google/gemma-4-26b-a4b-qat}"
 PAR="${PARALLEL:-3}"
@@ -53,7 +53,7 @@ for id in "${ids[@]}"; do
   if [ -f "$out/run.json" ] && [ -f "$D/capture/$id.jsonl" ]; then echo "skip $id"; continue; fi
   rm -f "$D/capture/$id.jsonl" "$D/capture/$id.jsonl.part"
   echo "### $id  ($(date +%H:%M))"
-  TANDEM_REVIEW_HOME="$D/home" TANDEM_REVIEW_CAPTURE="$D/capture/$id.jsonl.part" TANDEM_REVIEW_CAPTURE_TAG="$id" \
+  ONYOURBOX_REVIEW_HOME="$D/home" ONYOURBOX_REVIEW_CAPTURE="$D/capture/$id.jsonl.part" ONYOURBOX_REVIEW_CAPTURE_TAG="$id" \
     /usr/bin/time -p "$CLI" check "$paper" --fetch-missing --library "$D/library" -o "$out" 2>&1 \
     | grep -E "^(Similarity|Findings|AI:|WARNING|real)" | head -6
   if [ -f "$out/run.json" ]; then mv "$D/capture/$id.jsonl.part" "$D/capture/$id.jsonl"; else rm -f "$D/capture/$id.jsonl.part"; fi

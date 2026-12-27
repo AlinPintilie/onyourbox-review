@@ -3,7 +3,7 @@
 Usage: python build_dataset.py [capture dir] [out dir] [--valid PMC..,PMC..]
   defaults: eval/data/distill/capture  eval/data/distill/dataset
 
-Reads the *.jsonl files written by TANDEM_REVIEW_CAPTURE (one per paper) and keeps only answers the engine
+Reads the *.jsonl files written by ONYOURBOX_REVIEW_CAPTURE (one per paper) and keeps only answers the engine
 itself would trust:
 - the answer is coerced to the schema exactly as the engine does (``conform``); an invalid verdict drops it;
 - every span the teacher quotes must be found in the text it was given (``locate``, as in the engine):

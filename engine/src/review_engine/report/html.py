@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import datetime as dt
 import json
 from collections import Counter
@@ -153,6 +154,7 @@ def build_context(result, library_dir: Path | None = None, pdf_base: str | None 
     shown = [f for f in result.findings if group_of(f.kind, f.severity.value)]
     created = dt.datetime.fromtimestamp(result.manifest["created"]).strftime("%Y-%m-%d %H:%M")
     return {
+        "brand_mark": base64.b64encode(resources.files("review_engine").joinpath("ui/mark.svg").read_bytes()).decode(),
         "r": result, "audit": audit if source_links is True else [], "doc": doc, "editorial_refs": editorial_context(result), "paragraphs": paragraphs, "colors": colors, "other": OTHER,
         "severities": [s.value for s in Severity], "ref_para": {i: v[0] for i, v in ref_span.items()},
         "filters": review_filters(shown), "groups": groups, "group_names": GROUPS, "group_help": GROUP_HELP,

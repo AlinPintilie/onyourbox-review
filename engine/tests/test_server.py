@@ -17,7 +17,7 @@ from review_engine.server import App, Runs, make_handler
 
 @pytest.fixture()
 def srv(tmp_path, monkeypatch):
-    monkeypatch.setenv("TANDEM_REVIEW_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("ONYOURBOX_REVIEW_HOME", str(tmp_path / "home"))
     app = App("tok", Runs(tmp_path / "home" / "runs"))
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(app))
     httpd.daemon_threads = True
@@ -62,6 +62,8 @@ def test_auth_and_host_check(srv):
     assert code == 200 and {p["id"] for p in st["profiles"]} >= {"generic", "medical-narrative-review"}
     assert call(base, "/ui/app.js", token="")[0] == 200  # static code is public, data is not
     assert call(base, "/", token="")[0] == 401
+    assert b"OnYourBox Review" in call(base, "/")[1]
+    assert b"<svg" in call(base, "/ui/mark.svg", token="")[1]
 
 
 def test_review_through_the_api(srv, tmp_path):
@@ -85,6 +87,7 @@ def test_review_through_the_api(srv, tmp_path):
     assert text.count("data: ") >= 3 and "event: end" in text
     code, html = call(base, f"/runs/{r['id']}/report.html")
     assert code == 200 and b"<html" in html[:200].lower()
+    assert b"OnYourBox Review" in html and b"data:image/svg+xml;base64," in html
     assert call(base, f"/runs/{r['id']}/..%2Fmeta.json")[0] == 404
     # export for sharing: one zip with the report and the annotated copy
     import zipfile
@@ -148,3 +151,19 @@ def test_library_pdf_and_open_url(srv, tmp_path, monkeypatch):
     assert call(base, "/api/open-url", "POST", {"url": "file:///etc/passwd"})[0] == 400
     assert call(base, "/api/open-url", "POST", {"url": "https://doi.org/10.1/x"})[0] == 200
     assert opened == ["https://doi.org/10.1/x"]
+
+
+def test_brand_and_existing_installations(tmp_path, monkeypatch):
+    from review_engine.config import default_home
+
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    for name in ("ONYOURBOX_REVIEW_HOME", "TANDEM_REVIEW_HOME"):
+        monkeypatch.delenv(name, raising=False)
+    assert default_home() == tmp_path / ".onyourbox-review"
+    old = tmp_path / ".tandem-review"
+    old.mkdir()
+    assert default_home() == old
+    monkeypatch.setenv("TANDEM_REVIEW_HOME", str(tmp_path / "existing"))
+    assert default_home() == tmp_path / "existing"
+    monkeypatch.setenv("ONYOURBOX_REVIEW_HOME", str(tmp_path / "selected"))
+    assert default_home() == tmp_path / "selected"
