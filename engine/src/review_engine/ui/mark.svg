@@ -1,8 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 64 64">
-  <title>OnYourBox Review</title>
-  <rect x="1" y="1" width="62" height="62" rx="14" fill="#101216" stroke="#252930" stroke-width="2"/>
-  <path fill="#a3e635" d="M32 7 53 19 32 31 11 19Z"/>
-  <path fill="#84c51b" d="M9 22.5 30 34.5V57L9 45Z"/>
-  <path fill="#bef264" d="M34 34.5 55 22.5V45L34 57Z"/>
-  <path d="m39 40 4 3 7-11" fill="none" stroke="#101216" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="29" height="29" viewBox="0 0 30 30" fill="none" stroke="#ff6154" stroke-width="4.6" stroke-linecap="round"><path d="M12 4H8Q4 4 4 8V22Q4 26 8 26H12M18 4H22Q26 4 26 8V22Q26 26 22 26H18"/><path d="M17 11L13 19" stroke="white" stroke-width="3.5"/></svg>

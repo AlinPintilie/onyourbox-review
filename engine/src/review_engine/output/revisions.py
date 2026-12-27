@@ -5,6 +5,7 @@ import io
 import json
 import tempfile
 import threading
+import time
 from difflib import SequenceMatcher
 from pathlib import Path
 
@@ -60,7 +61,7 @@ def _patch(par, start, end, value):
     raise ValueError("This change crosses formatting or a protected field. Edit it manually in Word.")
 
 
-def revised_document(data, accepted, answers=None):
+def revised_document(data, accepted, answers=None, manual=None):
     doc = data["document"]
     if doc["format"] != "docx":
         raise ValueError("A DOCX original is required.")
@@ -90,6 +91,15 @@ def revised_document(data, accepted, answers=None):
         edits[f["id"]] = (pid, a, b, new)
     if len(edits) != len(accepted):
         raise ValueError("Unknown language correction.")
+
+    for pid, replacement in (manual or {}).items():
+        if pid not in paragraphs or not pid.startswith("p") or not pid[1:].isdigit():
+            raise ValueError("This paragraph cannot be edited.")
+        if not isinstance(replacement, str) or not replacement.strip() or len(replacement) > 16000:
+            raise ValueError("Enter a nonempty paragraph of up to 16,000 characters.")
+        # An author edit starts from the preview, including any previously accepted suggestions.
+        edits = {key: v for key, v in edits.items() if v[0] != pid}
+        edits[("manual", pid)] = (pid, 0, len(paragraphs[pid]), replacement)
 
     # Original offsets remain valid when working from the end of each paragraph.
     limit, expected = {}, {}
@@ -124,47 +134,109 @@ def revised_document(data, accepted, answers=None):
     return word
 
 
+def _preview(data, pid, ids, answers):
+    text = next((p["text"] for p in data["document"]["paragraphs"] if p["id"] == pid), None)
+    if text is None:
+        raise ValueError("Unknown paragraph.")
+    edits = []
+    for finding in data["findings"]:
+        loc = finding.get("location") or {}
+        if finding["id"] in ids and loc.get("paragraph_id") == pid:
+            replacement = (answers.get(finding["id"], {}).get("text") or finding["data"]["replacement"])
+            edits.append((loc["start"], loc["end"], replacement))
+    for a, b, replacement in sorted(edits, reverse=True):
+        text = text[:a] + replacement + text[b:]
+    return text
+
+
 def revisions(folder: Path, request=None):
     with _lock:
         state = folder / "accepted.json"
         ids = set(json.loads(state.read_text())) if state.exists() else set()
         notes = folder / "answers.json"
         answers = json.loads(notes.read_bytes()) if notes.exists() else {}
+        journal = folder / "author-edits.json"
+        changes = json.loads(journal.read_bytes()) if journal.exists() else {"manual": {}, "history": []}
+        manual = changes["manual"]
+
+        def snapshot():
+            return dict(accepted=sorted(ids), answers=answers, **changes)
+
+        def record(pid, before, after, action):
+            if before == after:
+                return
+            changes["history"].append(dict(pid=pid, before=before, after=after, action=action, time=time.time()))
+            tmp = journal.with_suffix(".tmp")
+            tmp.write_text(json.dumps(changes))
+            tmp.replace(journal)
+
         if request is not None:
             action = request.get("action")
             fid = request.get("id")
-            if action == "answer":
-                choice, text = request.get("choice"), request.get("text", "")
+            data = json.loads((folder / "run.json").read_bytes())
+            if action in ("edit", "reset"):
+                pid = request.get("pid")
+                base = _preview(data, pid, ids, answers)
+                before = manual.get(pid, base)
+                if request.get("before") != before:
+                    raise ValueError("This paragraph has changed. Reopen the manuscript before editing.")
+                after = request.get("text") if action == "edit" else base
+                if after == base:
+                    manual.pop(pid, None)
+                else:
+                    manual[pid] = after
+                revised_document(data, ids, answers, manual)
+                record(pid, before, after, action)
+                return snapshot()
+            if action in ("accept", "approve", "undo"):
+                finding = next((f for f in data["findings"] if f["id"] == fid), None)
+                if not finding or not finding.get("location"):
+                    raise ValueError("Unknown change.")
+                pid = finding["location"]["paragraph_id"]
+                if pid in manual:
+                    raise ValueError("This paragraph has manual edits. Edit it directly or reset it first.")
+                before = _preview(data, pid, ids, answers)
+            if action in ("answer", "approve"):
+                choice = "revise" if action == "approve" else request.get("choice")
+                text = request.get("text", "")
                 if not isinstance(fid, str) or fid in ids:
                     raise ValueError("Undo the applied edit before changing your answer.")
                 if choice not in ("keep", "revise", "later") or not isinstance(text, str) or len(text) > 4000:
                     raise ValueError("Invalid answer.")
-                data = json.loads((folder / "run.json").read_bytes())
                 f = next((f for f in data["findings"] if f["id"] == fid and f["kind"] in QUESTIONS), None)
                 if not f or not f.get("location"):
                     raise ValueError("No matching question.")
-                if choice != "later" and not text.strip():
-                    raise ValueError("Enter your reason or proposed wording.")
+                if action == "approve":
+                    text = (f.get("data", {}).get("source_review") or {}).get("proposal") or (f.get("ai") or {}).get("proposal")
+                    if not isinstance(text, str) or not text.strip() or len(text) > 4000 or text != request.get("text"):
+                        raise ValueError("The proposal has changed. Reopen this review.")
+                if choice == "revise" and not text.strip():
+                    raise ValueError("Enter your proposed wording.")
                 if choice == "revise" and text.strip() == f["location"]["text"].strip():
                     raise ValueError("Change the wording or choose Keep original.")
                 answers[fid] = {"choice": choice, "text": text.strip()}
+                if action == "approve":
+                    ids.add(fid)
+                    revised_document(data, ids, answers, manual)
                 tmp = notes.with_suffix(".tmp")
                 tmp.write_text(json.dumps(answers))
                 tmp.replace(notes)
-                return {"accepted": sorted(ids), "answers": answers}
-            if action == "export" and ids:
-                word = revised_document(json.loads((folder / "run.json").read_text()), ids, answers)
+                if action == "answer":
+                    return snapshot()
+            if action == "export" and (ids or manual):
+                word = revised_document(data, ids, answers, manual)
                 with tempfile.NamedTemporaryFile(dir=folder, prefix="Revised-", suffix=".docx", delete=False) as out:
                     word.save(out)
                 return {"file": out.name}
-            if action not in ("accept", "undo") or not isinstance(fid, str):
+            if action not in ("accept", "undo", "approve") or not isinstance(fid, str):
                 raise ValueError("Choose a correction first.")
             if action == "accept":
                 ids.add(fid)
-                revised_document(json.loads((folder / "run.json").read_text()), ids, answers)
-            else:
+                revised_document(data, ids, answers, manual)
+            elif action == "undo":
                 ids.discard(fid)
             tmp = state.with_suffix(".tmp")
             tmp.write_text(json.dumps(sorted(ids)))
             tmp.replace(state)
-        return {"accepted": sorted(ids), "answers": answers}
+            record(pid, before, _preview(data, pid, ids, answers), action)
+        return snapshot()

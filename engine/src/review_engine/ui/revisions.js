@@ -4,11 +4,12 @@
 function revisionControls(root, id, token, render) {
   const url = "/api/runs/" + encodeURIComponent(id) + "/revisions";
   const controls = selector => [...root.querySelectorAll(selector)];
-  let accepted = new Set(), answers = {}, busy = false, closed = false;
+  let accepted = new Set(), answers = {}, manual = {}, history = [], busy = false, closed = false;
 
   function question(box, mode) {
     const id = box.dataset.question;
     const saved = answers[id];
+    const draft = box.dataset.proposal;
     const applied = accepted.has(id);
     box.replaceChildren();
     function add(tag, text) {
@@ -25,16 +26,25 @@ function revisionControls(root, id, token, render) {
     }
     if (mode === "keep" || mode === "revise") {
       const revise = mode === "revise";
-      const label = revise ? "Your proposed wording" : "Why keep this wording? Include a source if relevant.";
+      const label = revise ? "Your proposed wording" : "Reason or source (optional)";
       add("strong", label);
       const input = add("textarea", "");
       input.setAttribute("aria-label", label);
       input.maxLength = 4000;
       input.rows = 5;
-      input.value = saved?.choice === mode ? saved.text : revise ? box.dataset.original : "";
+      input.value = saved?.choice === mode ? saved.text : revise ? (draft || box.dataset.original) : "";
       action(revise ? "Preview change" : "Save reason", "save").dataset.mode = mode;
       action("Cancel", "cancel");
       input.focus();
+      return;
+    }
+    if (draft && !applied && (!saved || saved.choice === "later")) {
+      add("strong", box.dataset.clarification ? "Optional wording" : "AI draft · check against the source");
+      add("ins", draft);
+      if (box.dataset.format === "docx") action("Approve change", "approve");
+      action("Edit suggestion", "revise");
+      action("Keep original", "keep");
+      action("Decide later", "later");
       return;
     }
     if (saved?.choice === "revise") {
@@ -48,10 +58,11 @@ function revisionControls(root, id, token, render) {
       } else add("p", "Use this wording in your editable source file.");
       if (applied) return;
     } else if (saved?.choice === "keep") {
-      add("strong", "Original kept · author’s note");
-      add("p", saved.text);
+      add("strong", "Original kept");
+      if (saved.text) add("p", saved.text);
+      action(saved.text ? "Edit reason" : "Add reason (optional)", "note");
     } else add("strong", saved ? "Open · revisit later" : "Your decision");
-    action("Keep original", "keep");
+    if (saved?.choice !== "keep") action("Keep original", "keep");
     action("Revise wording", "revise");
     action("Decide later", "later");
   }
@@ -65,10 +76,11 @@ function revisionControls(root, id, token, render) {
       b.hidden = !done && b.dataset.withdrawn === "true";
     });
     controls("[data-revised]").forEach(b => {
-      b.textContent = "Open revised Word (" + accepted.size + ")";
-      b.hidden = !accepted.size;
+      const count = accepted.size + Object.keys(manual).length;
+      b.textContent = "Open revised Word (" + count + ")";
+      b.hidden = !count;
     });
-    render(accepted, answers);
+    render(accepted, answers, manual, history);
   }
   async function send(body) {
     if (busy) return;
@@ -88,8 +100,11 @@ function revisionControls(root, id, token, render) {
       } else {
         accepted = new Set(result.accepted);
         answers = result.answers || {};
+        manual = result.manual || {};
+        history = result.history || [];
         paint();
       }
+      return true;
     } catch (e) {
       window.alert(e.message);
     } finally {
@@ -102,7 +117,13 @@ function revisionControls(root, id, token, render) {
     const choice = button.dataset.choice;
     const box = button.closest("[data-question]");
     if (box && choice !== "apply") {
-      if (choice === "save" || choice === "later") {
+      if (choice === "approve") {
+        send({action:"approve", id:box.dataset.question, text:box.dataset.proposal});
+      } else if (choice === "keep") {
+        send({action:"answer", id:box.dataset.question, choice:"keep"});
+      } else if (choice === "note") {
+        question(box, "keep");
+      } else if (choice === "save" || choice === "later") {
         send({action:"answer", id:box.dataset.question, choice:button.dataset.mode || "later",
           text:box.querySelector("textarea")?.value || ""});
       } else question(box, choice);
@@ -114,5 +135,5 @@ function revisionControls(root, id, token, render) {
   root.addEventListener("click", click);
   const refresh = () => send();
   refresh();
-  return {refresh, paint, close: () => { closed = true; root.removeEventListener("click", click); }};
+  return {refresh, paint, send, close: () => { closed = true; root.removeEventListener("click", click); }};
 }

@@ -283,6 +283,7 @@ class AIStage:
             "verdict": enum("supported", "partially_supported", "not_supported", "contradicted", "not_found", "author_appraisal"),
             "numbers": enum("consistent", "mismatch", "not_applicable"), "number_issue": {"type": "string", "maxLength": 200},
             "explanation": {"type": "string", "maxLength": 300},
+            "proposed_wording": {"type": "string", "maxLength": 1000},
         })
 
         def one(i: int):
@@ -350,6 +351,11 @@ class AIStage:
             ai = {"task": "claim_support", "verdict": v, "same_topic": r.get("same_topic"), "explanation": r.get("explanation", ""),
                   "evidence_verified": bool(quote_span), "passages": len(passages), "max_cosine": round(max_cos, 3)}
             expl = r.get("explanation", "").strip()
+            if (quote_span and len(refs) == 1 and not missing and r.get("same_topic") is True
+                    and not appraisal and (v in ("contradicted", "partially_supported") or r.get("numbers") == "mismatch")):
+                proposal = claim_proposal(loc.text, r.get("proposed_wording"), evidence[0].text)
+                if proposal:
+                    ai["proposal"] = proposal
             if v == "author_appraisal":
                 pass  # the author evaluates the cited work (limitations, what it did not show): not a support question
             elif v in ("not_supported", "not_found", "contradicted") and not missing:
@@ -634,7 +640,7 @@ class AIStage:
                 if (a, b) in seen or any(cs < b and a < ce for cs, ce, _ in self.cites.get(p.id, [])) and not repl:
                     continue
                 seen.add((a, b))
-                cat = it.get("category", "clarity")
+                cat = it.get("category") or "clarity"
                 self.stat("editorial", reported=1)
                 sev = Severity.minor if cat in ("grammar", "spelling") else Severity.suggestion
                 kept.append(Finding(layer="L4", kind="editorial", origin="ai", severity=sev, confidence=0.7,
@@ -688,7 +694,7 @@ class AIStage:
                     continue
                 p, (a, b, _) = hit
                 self.stat("section_critique", reported=1)
-                cat = c.get("category", "other")
+                cat = c.get("category") or "other"
                 # reviewer comments are judgement, not verified errors: one step below the model's own rating
                 self.add(Finding(layer="L4", kind="reviewer_comment", origin="ai",
                                  severity=Severity.suggestion,
@@ -785,6 +791,18 @@ def _norm_num(n: str) -> str:
 
 def numbers(text: str) -> set[str]:
     return {_norm_num(m.group()) for m in NUM_RX.finditer(text)}
+
+
+def claim_proposal(original: str, candidate, evidence: str) -> str:
+    """A draft for human review, never a verified interpretation of the quote."""
+    text = candidate.strip() if isinstance(candidate, str) else ""
+    if not text or len(text) > 1000 or text == original.strip() or not evidence.strip():
+        return ""
+    if [m.strip() for m in CITE_MARK.findall(text)] != [m.strip() for m in CITE_MARK.findall(original)]:
+        return ""
+    if numbers(CITE_MARK.sub("", text)) - numbers(CITE_MARK.sub("", original)) - numbers(evidence):
+        return ""
+    return text
 
 
 def _conf(v) -> float:

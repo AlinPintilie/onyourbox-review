@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "OnYourBox Review",
+  "productName": "OnYourBox Paper Review",
   "version": "0.1.0",
   "identifier": "com.onyourbox.review",
   "build": {
@@ -10,7 +10,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "OnYourBox Review",
+        "title": "OnYourBox Paper Review",
         "width": 1320,
         "height": 880,
         "minWidth": 900,

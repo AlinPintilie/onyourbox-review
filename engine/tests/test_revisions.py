@@ -125,6 +125,10 @@ def test_accept_from_paper_and_undo_in_dialog(srv, tmp_path, monkeypatch):
         page.click(".hist")
         q = frame.locator("#flist [data-question]")
         q.locator('[data-choice="keep"]').click()
+        q.get_by_text("Original kept", exact=True).wait_for()
+        assert not q.locator("textarea").count()
+        assert revisions(r.dir)["answers"][question["id"]] == {"choice": "keep", "text": ""}
+        q.get_by_text("Add reason (optional)").click()
         q.locator("textarea").fill("Supported by table 2.")
         q.locator('[data-choice="save"]').click()
         q.get_by_text("Supported by table 2.").wait_for()

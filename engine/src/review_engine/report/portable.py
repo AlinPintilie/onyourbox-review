@@ -135,6 +135,14 @@ def _restore(data, folder):
     for fid in accepted:
         if ids[fid].kind != "editorial" and answers.get(fid, {}).get("choice") != "revise":
             raise ValueError("Unknown accepted correction.")
+    manual, history = obj.get("manual", {}), obj.get("history", [])
+    pids = {p.id for p in doc.paragraphs}
+    if not isinstance(manual, dict) or not isinstance(history, list) or not manual.keys() <= pids:
+        raise ValueError("Invalid change log.")
+    for entry in history:
+        if (entry["pid"] not in pids or not isinstance(entry["time"], (int, float))
+                or not all(isinstance(entry[k], str) for k in ("before", "after", "action"))):
+            raise ValueError("Invalid change log.")
     paper.write_bytes(raw)
     doc.path = result.manifest["paper"] = str(paper)
     view, _ = researcher_view(result, accepted=accepted)
@@ -142,6 +150,10 @@ def _restore(data, folder):
     run.write_text(result.model_dump_json(), encoding="utf-8")
     (folder / "accepted.json").write_text(json.dumps(accepted))
     (folder / "answers.json").write_text(json.dumps(answers))
+    if manual:
+        from ..output.revisions import revised_document
+        revised_document(result.model_dump(mode="json"), accepted, answers, manual)
+    (folder / "author-edits.json").write_text(json.dumps(dict(manual=manual, history=history)))
     report = write_report(result, folder / "report.html", accepted=accepted)
     from ..output.annotate import write_annotated
 

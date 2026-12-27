@@ -1,6 +1,6 @@
 <img src="engine/src/review_engine/ui/mark.svg" width="64" alt="">
 
-# OnYourBox Review
+# OnYourBox Paper Review
 
 **Review research papers with evidence you can inspect.**
 
@@ -13,7 +13,7 @@ local LLM: built into the app, or your own LM Studio / Ollama / llama.cpp server
 leaves your machine; at privacy level 1 only bibliography lookups (DOIs, reference strings) do. See
 [DESIGN.md](DESIGN.md).
 
-**Status: early, under active development.** The deterministic engine and CLI (M1) and the AI layers
+**Status: Beta.** The deterministic engine and CLI (M1) and the AI layers
 (M2) work; the desktop app (M3) runs from the repository; the app it builds is self-contained, but a signed and
 notarised installer (M4) is not done yet.
 
@@ -28,7 +28,7 @@ The browser version runs locally and needs Git and Python 3.11 or newer. No mode
 Node.js or Rust is needed for the initial review.
 
 ```text
-Install and launch OnYourBox Review on this computer. Use the local browser UI.
+Install and launch OnYourBox Paper Review on this computer. Use the local browser UI.
 Please perform the steps yourself and reply in my language.
 
 1. Check my OS, Git and Python (3.11+ with venv and pip). If a prerequisite
@@ -56,7 +56,7 @@ For a manual setup, see [Install (development)](#install-development).
 
 ## Example report
 
-![OnYourBox Review summary showing one missing reference and three checks in a fictional urban shade study](docs/example-report.png)
+![OnYourBox Paper Review summary showing one missing reference and three checks in a fictional urban shade study](docs/example-report.png)
 
 This offline review used a fictional paper and invented references. Citation [3] has
 no bibliography entry. Select **Show in paper** to inspect the passage in context.
@@ -67,7 +67,8 @@ no bibliography entry. Select **Show in paper** to inspect the passage in contex
    original DOCX or PDF available and unchanged. The app reveals `portable-review.zip`.
 2. Transfer the ZIP privately. **It is unencrypted and includes the original manuscript**
    with its metadata, findings, evidence excerpts, AI suggestions, accepted changes and
-   author answers. Only import archives from people you trust.
+   author answers, manual edits and the change log, including earlier wording.
+   Only import archives from people you trust.
 3. On the other computer, use a version with **Import review** in the sidebar.
    Choose the ZIP without unpacking it. Each import creates a separate history entry.
    Open **Review manuscript** to continue. No model or online check is needed.
@@ -124,9 +125,15 @@ does not send text to a model or web service. Following a reference link opens i
 
 Suggestions that conflict with sources, are incomplete or lack support are hidden from
 the main review. See **Sources → Technical details → Language screening log** for the local audit.
-In **Review manuscript → Author questions**, keep the original with a reason, save a draft
+In **Review manuscript → Author questions**, keep the original with an optional reason, save a draft
 or defer a decision. A draft only changes the Word copy after **Apply to copy**. Answer
-notes are local to the check and omitted from shared reports.
+notes are omitted from reading copies and included in portable reviews.
+
+For DOCX manuscripts, choose **Edit text** and select a paragraph, or double-click it.
+**Save changes** records the edit locally. **Change log** lets you compare versions
+and preview earlier wording. **Open revised Word** creates a copy and preserves the
+original file. Edits that would alter citations or cross protected Word fields may
+require manual editing in Word.
 
 Coverage is intentionally limited. English rules live in `review/editorial_rules.py`.
 An optional `publisher-headings.json` in your local library maps DOI strings to
@@ -219,7 +226,7 @@ Build the desktop app (macOS only for now; needs Rust: https://rustup.rs, and No
 cd app
 npm install
 npm run dev        # development window, uses engine/.venv
-npm run build      # OnYourBox Review.app + .dmg in src-tauri/target/release/bundle/
+npm run build      # OnYourBox Paper Review.app + .dmg in src-tauri/target/release/bundle/
 ```
 
 `npm run build` also runs `scripts/build-engine.sh`, which freezes the Python engine (PyInstaller, on a pinned

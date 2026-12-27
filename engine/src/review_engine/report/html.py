@@ -154,6 +154,8 @@ def build_context(result, library_dir: Path | None = None, pdf_base: str | None 
     shown = [f for f in result.findings if group_of(f.kind, f.severity.value)]
     created = dt.datetime.fromtimestamp(result.manifest["created"]).strftime("%Y-%m-%d %H:%M")
     return {
+        "brand_font": base64.b64encode(resources.files("review_engine").joinpath("ui/geist-latin.woff2").read_bytes()).decode(),
+        "font_license": resources.files("review_engine").joinpath("ui/Geist-LICENSE.txt").read_text("utf-8"),
         "brand_mark": base64.b64encode(resources.files("review_engine").joinpath("ui/mark.svg").read_bytes()).decode(),
         "r": result, "audit": audit if source_links is True else [], "doc": doc, "editorial_refs": editorial_context(result), "paragraphs": paragraphs, "colors": colors, "other": OTHER,
         "severities": [s.value for s in Severity], "ref_para": {i: v[0] for i, v in ref_span.items()},
