@@ -68,8 +68,11 @@
     });
 
     filter.replaceChildren(new Option(`All findings (${items.length})`, ""));
-    const questions = items.filter(i => i.f.filters.includes("questions"));
-    const matchesFilter = i => !filter.value || i.f.filters.includes(filter.value);
+    const actionable = f => f.data?.question || f.data?.warning || f.data?.source_review;
+    const questions = items.filter(i => actionable(i.f));
+    const drafts = new Set(questions.filter(({f}) => f.data.source_review?.proposal || f.ai?.proposal));
+    if (drafts.size) filter.add(new Option(`Suggested wording (${drafts.size})`, "drafts"));
+    const matchesFilter = i => filter.value === "drafts" ? drafts.has(i) : !filter.value || i.f.filters.includes(filter.value);
     for (const [key, {label, count}] of Object.entries(filters)) {
       const option = new Option(`${label} (${count})`, key);
       option.disabled = !count;
@@ -78,7 +81,112 @@
 
     let visible, current;
     let accepted = new Set(), answers = {};
+    let manual = {}, history = [], editor = null;
+    const toggle = $("#edit-text"), log = $("#change-log"), modal = $("#edit-history");
+    const aside = $("aside", dialog);
+    const editable = doc.format === "docx";
+    function mode(on) {
+      article.classList.toggle("editing", on);
+      toggle.setAttribute("aria-pressed", String(on));
+      toggle.textContent = on ? "Select a paragraph · Exit" : "Edit text";
+    }
+    mode(false);
+    aside.inert = false;
+    toggle.hidden = log.hidden = !editable;
+    toggle.disabled = log.disabled = true;
+    toggle.onclick = () => mode(!article.classList.contains("editing"));
+    $("#log-close").onclick = () => modal.close();
+    const close = $("#review-close");
+    close.disabled = false;
+    dialog.oncancel = e => {
+      if (editor) { e.preventDefault(); editor.input.focus(); }
+    };
+    function edit(target, version) {
+      if (!editable || editor || !target?.node.hasAttribute("data-editable") || toggle.disabled) return;
+      mode(false);
+      const {p, node} = target;
+      const before = node.textContent;
+      node.replaceChildren();
+      const input = add(node, "textarea", "");
+      input.setAttribute("aria-label", "Edit paragraph");
+      input.value = version ?? before;
+      input.maxLength = 16000;
+      editor = {target, input};
+      const word = $("[data-revised]", dialog);
+      close.disabled = toggle.disabled = log.disabled = word.disabled = aside.inert = true;
+      function finish() {
+        editor = null;
+        close.disabled = toggle.disabled = log.disabled = word.disabled = aside.inert = false;
+        draw(target);
+      }
+      function control(text, callback) {
+        const b = add(node, "button", text);
+        b.className = "btn";
+        b.onclick = callback;
+        return b;
+      }
+      async function save(action) {
+        if (input.disabled) return;
+        input.disabled = true;
+        const ok = await revisions.send({action, pid:p.id, before, text:input.value});
+        if (ok) finish();
+        else { input.disabled = false; input.focus(); }
+      }
+      control("Save changes", () => save("edit")).classList.add("primary");
+      control("Cancel", () => { if (!input.disabled) finish(); });
+      if (manual[p.id]) control("Reset paragraph", () => save("reset"));
+      input.onkeydown = e => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          if (e.metaKey || e.ctrlKey) save("edit");
+        }
+      };
+      input.style.height = Math.min(input.scrollHeight + 10, article.clientHeight * 0.7) + "px";
+      input.focus({preventScroll:true});
+      node.scrollIntoView({block:"center"});
+    }
+    for (const target of paragraphs.values()) {
+      if (!editable || !/^p\d+$/.test(target.p.id)) continue;
+      const node = target.node;
+      node.dataset.editable = "";
+      node.title = "Double-click to edit this paragraph";
+      node.addEventListener("dblclick", () => edit(target));
+      node.addEventListener("click", e => {
+        if (editor?.target === target) return;
+        if (editor || article.classList.contains("editing")) {
+          e.stopImmediatePropagation();
+          if (!editor) edit(target);
+        }
+      }, true);
+    }
+    log.onclick = () => {
+      const entries = $("#change-entries");
+      entries.replaceChildren();
+      if (!history.length) add(entries, "p", "No text changes recorded yet.");
+      const labels = {accept:"Suggestion accepted", approve:"Wording approved", undo:"Change undone",
+        reset:"Paragraph reset", edit:"Paragraph edited"};
+      for (const entry of [...history].reverse()) {
+        const target = paragraphs.get(entry.pid);
+        const row = add(entries, "section", "");
+        add(row, "strong", labels[entry.action] || "Text changed");
+        add(row, "div", [target?.p.section, new Date(entry.time * 1000).toLocaleString()].filter(Boolean).join(" · "));
+        add(row, "del", entry.before);
+        add(row, "ins", entry.after);
+        if (target?.node.hasAttribute("data-editable")) {
+          const restore = add(row, "button", "Preview previous version");
+          restore.className = "btn";
+          restore.onclick = () => { modal.close(); edit(target, entry.before); };
+        }
+      }
+      modal.showModal();
+    };
     function draw(target, selected = current) {
+      if (editor?.target === target) return;
+      target.node.classList.toggle("manual", !!manual[target.p.id]);
+      if (manual[target.p.id]) {
+        target.node.textContent = manual[target.p.id];
+        return;
+      }
       const {p, node, items} = target;
       const chars = Array.from(p.text);
       const edits = items.filter(i => accepted.has(i.f.id));
@@ -101,6 +209,7 @@
     }
 
     function select(item) {
+      if (editor) return;
       if (current?.target) {
         const previous = current.target;
         draw(previous, null);
@@ -128,20 +237,29 @@
       badge.className = "group-" + group;
       meta.append(" · " + where);
       add(detail, "h2", f.title);
-      if (!f.data?.question) add(detail, "p", f.message);
-      if (f.suggestion) {
+      const source = f.data?.source_review;
+      const proposal = source?.proposal || f.ai?.proposal || "";
+      if (source) {
+        add(detail, "p", f.message);
+        link(detail, source.label, source.url);
+      }
+      if (actionable(f)) {
+        const controls = add(detail, "div", "");
+        Object.assign(controls.dataset, {question:f.id, original:f.location.text,
+          format:doc.format, proposal, clarification:source ? "yes" : ""});
+        revisions?.paint();
+      } else add(detail, "p", f.message);
+      if (f.suggestion && !proposal && !f.data?.warning) {
         add(detail, "strong", "Suggestion");
         add(detail, "p", f.suggestion);
       }
       if (f.data?.question || f.data?.warning) {
         const ref = references.find(r => r.index === f.reference_index);
-        const box = add(detail, f.data.question ? "details" : "div", "");
+        const box = add(detail, "details", "");
         box.className = "basis";
-        if (f.data.question) {
-          const label = f.evidence?.[0]?.label || "";
-          add(box, "summary", label ? "Check evidence · " + label : "Why this question?");
-          add(box, "p", "AI assessment · " + f.message);
-        }
+        box.open = !!f.data.warning;
+        const label = f.evidence?.[0]?.label || "";
+        add(box, "summary", label ? "Check evidence · " + label : "Why this question?");
         if (f.evidence?.length) {
           add(box, "strong", f.ai?.evidence_verified ? "Source passage" : "Related passage · context only");
           for (const e of f.evidence) {
@@ -150,11 +268,7 @@
           }
         }
         if (ref?.doi) link(box, ref.doi, "https://doi.org/" + ref.doi);
-        if (f.data.question) {
-          const question = add(detail, "div", "");
-          Object.assign(question.dataset, {question:f.id, original:f.location.text, format:doc.format});
-          revisions?.paint();
-        }
+        add(box, "p", "AI assessment · " + f.message);
       }
       if (f.kind === "editorial" && f.data.display !== "previous") {
         const check = f.data.verification;
@@ -200,7 +314,7 @@
     }
 
     function itemLabel(f) {
-      if (!f.data?.question) return f.title;
+      if (!actionable(f)) return f.title;
       const state = accepted.has(f.id) ? "Applied" :
         ({keep:"Kept", revise:"Draft", later:"Later"})[answers[f.id]?.choice] || "Open";
       const text = f.location.text;
@@ -218,7 +332,7 @@
       for (const { node, items } of paragraphs.values()) {
         const matches = items.filter(matchesFilter);
         node.classList.toggle("linked", matches.length > 0);
-        node.onclick = matches.length ? () => select(matches[(matches.indexOf(current) + 1) % matches.length]) : null;
+        node.onclick = matches.length ? e => { if (!e.target.closest("button, textarea")) select(matches[(matches.indexOf(current) + 1) % matches.length]); } : null;
       }
       select(visible[0]);
     }
@@ -227,13 +341,17 @@
     prev.onclick = () => select(visible[visible.indexOf(current) - 1]);
     next.onclick = () => select(visible[visible.indexOf(current) + 1]);
     $("[data-revised]", dialog).hidden = true;
-    if (findings.some(f => f.kind === "editorial" || f.data?.question)) {
-      revisions = revisionControls(dialog, runId, token, (ids, saved) => {
+    if (editable || findings.some(f => f.kind === "editorial" || actionable(f))) {
+      revisions = revisionControls(dialog, runId, token, (ids, saved, edits, entries) => {
+        manual = edits;
+        history = entries;
+        log.textContent = "Change log (" + entries.length + ")";
+        if (!editor) toggle.disabled = log.disabled = false;
         answers = saved;
         if (accepted === ids) return;
         accepted = ids;
         for (const item of questions) if (item.button) item.button.textContent = itemLabel(item.f);
-        for (const target of paragraphs.values()) if (target.items.length) draw(target);
+        for (const target of paragraphs.values()) draw(target);
       });
     }
     dialog.showModal();

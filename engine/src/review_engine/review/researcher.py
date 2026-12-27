@@ -35,10 +35,21 @@ def _screen(f):
     return "Insufficient evidence for a correction."
 
 
+def title_already_present(raw, registered):
+    from ..detect.normalize import loose
+    title = loose(registered or "")
+    return len(title.split()) >= 4 and f" {title} " in f" {loose(raw)} "
+
+
 def researcher_view(result, library_dir=None, accepted=()):
     verify_legacy(result, library_dir)
     visible, audit = [], []
+    refs = {r.index: r.raw for r in result.document.references}
+    reviewed = {}
     for f in result.findings:
+        if f.kind == "reference_metadata_mismatch" and title_already_present(
+                refs.get(f.reference_index, ""), f.data.get("registered_title")):
+            continue
         if f.kind == "editorial":
             decision = _screen(f)
             if decision not in ("verified", "style"):
@@ -58,7 +69,14 @@ def researcher_view(result, library_dir=None, accepted=()):
         elif f.kind in QUESTIONS and f.location:
             f = f.model_copy(deep=True)
             backed = bool((f.ai or {}).get("evidence_verified") and any(e.text for e in f.evidence))
-            if backed and f.kind in ("claim_contradicted", "claim_number_mismatch"):
+            if f.data.get("source_review"):
+                f.title = "Original supported · optional clarification"
+                f.message = f.data["source_review"]["reason"]
+                f.suggestion = None
+                f.severity = Severity.suggestion
+                f.evidence = []
+                reviewed[(f.location.paragraph_id, f.location.start, f.location.end)] = f.message
+            elif backed and f.kind in ("claim_contradicted", "claim_number_mismatch"):
                 f.data["warning"] = True
             else:
                 f.data["question"] = QUESTIONS[f.kind]
@@ -69,7 +87,16 @@ def researcher_view(result, library_dir=None, accepted=()):
         visible.append(f)
     counts = Counter(f.severity.value for f in visible)
     scores = dict(result.scores, findings_by_severity={s.value: counts[s.value] for s in Severity})
-    return result.model_copy(update={"findings": visible, "scores": scores}), audit
+    ai = result.ai
+    if reviewed and ai and ai.get("claims"):
+        claims = []
+        for row in ai["claims"]:
+            key = (row.get("paragraph_id"), row.get("start"), row.get("end"))
+            if key in reviewed:
+                row = dict(row, verdict="supported", numbers="consistent", explanation=reviewed[key], evidence="")
+            claims.append(row)
+        ai = dict(ai, claims=claims)
+    return result.model_copy(update={"findings": visible, "scores": scores, "ai": ai}), audit
 
 
 def saved_view(folder):

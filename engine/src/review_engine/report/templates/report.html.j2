@@ -3,23 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OnYourBox Review · {{ doc.title or file_name }}</title>
+<title>OnYourBox Paper Review · {{ doc.title or file_name }}</title>
 <script>if (window.top !== window) document.documentElement.classList.add('embed');</script>
+<!-- {{ font_license }} -->
 <style>
+@font-face{font-family:Geist;src:url(data:font/woff2;base64,{{ brand_font }}) format("woff2");font-weight:100 900;font-display:swap}
 [hidden]{display:none!important}
+:root{ --bg:#080809; --panel:#141416; --ink:#f4f5f7; --muted:#b5b4bb; --line:#29292d; --soft:rgba(255,255,255,.06);
+    --accent:#ff8378; --accent-text:#200909; --fix:#ff6173; --check:#efbd76; --optional:#b5b4bb; --language:#8ea4ff; --ok:#62cba6;
+    --warn-bg:rgba(255,159,10,.14); --warn-line:rgba(255,159,10,.4); --hl:rgba(255,204,0,.3); --mark-alpha:.32; color-scheme:dark; }
+@media print {
 :root{
-  --bg:#f5f6f3; --panel:#fff; --ink:#16191e; --muted:#60675e; --line:rgba(0,0,0,.09); --soft:rgba(0,0,0,.04);
-  --accent:#416807; --accent-text:#fff; --fix:#d70015; --check:#b86e00; --optional:#8e8e93; --language:#5e7ce2; --ok:#248a3d;
+  --bg:#fff; --panel:#fff; --ink:#16191e; --muted:#60675e; --line:rgba(0,0,0,.09); --soft:rgba(0,0,0,.04);
+  --accent:#ad382d; --accent-text:#fff; --fix:#d70015; --check:#b86e00; --optional:#8e8e93; --language:#5e7ce2; --ok:#248a3d;
   --warn-bg:rgba(255,159,10,.12); --warn-line:rgba(255,159,10,.45); --hl:rgba(255,204,0,.4);
   --mark-alpha:.22; color-scheme:light;
 }
-@media (prefers-color-scheme: dark){
-  :root{ --bg:#090a0c; --panel:#16191e; --ink:#f4f5f7; --muted:#9ca3af; --line:#252930; --soft:rgba(255,255,255,.06);
-    --accent:#a3e635; --accent-text:#101216; --fix:#ff453a; --check:#ffb340; --optional:#9ca3af; --language:#8ea4ff; --ok:#32d74b;
-    --warn-bg:rgba(255,159,10,.14); --warn-line:rgba(255,159,10,.4); --hl:rgba(255,204,0,.3); --mark-alpha:.32; color-scheme:dark; }
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Geist,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
 a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
 header{background:var(--panel);border-bottom:1px solid var(--line);padding:20px 28px 0;position:sticky;top:0;z-index:5}
 h1{font-size:22px;margin:0 0 2px;font-weight:700;letter-spacing:-.02em}
@@ -178,11 +180,17 @@ details.tech{margin-top:32px} details.tech > summary{cursor:pointer;color:var(--
   {% if f.data.question %}<div class="small dim">Question for the author</div>{% endif %}
   {% if f.data.warning %}<strong class="bad">Check against the source</strong>{% endif %}
   <h4>{{ f.title }}</h4>
+  {% if f.data.source_review %}<p>{{ f.message }}</p>
+  <a href="{{ f.data.source_review.url }}" target="_blank" rel="noopener noreferrer">{{ f.data.source_review.label }}</a>{% endif %}
+  {% if f.data.question or f.data.warning or f.data.source_review %}
+  <div data-question="{{ f.id }}" data-original="{{ f.location.text }}" data-format="{{ doc.format }}"
+       data-clarification="{{ 'yes' if f.data.source_review else '' }}"
+       data-proposal="{{ f.data.source_review.proposal if f.data.source_review else (f.ai.proposal if f.ai and f.ai.proposal else '') }}"></div>
+  {% endif %}
   {% if f.data.question %}<div class="quote loc">{{ f.location.text }}</div>
-  <div data-question="{{ f.id }}" data-original="{{ f.location.text }}" data-format="{{ doc.format }}"></div>
   <details class="how"><summary>Why this question?{% if f.evidence %} · {{ f.evidence[0].label }}{% endif %}</summary>
   <div class="msg">AI assessment · {{ f.message }}</div>
-  {% else %}<div class="msg">{{ f.message }}</div>{% endif %}
+  {% elif not f.data.source_review %}<div class="msg">{{ f.message }}</div>{% endif %}
   {% if f.suggestion %}<div class="sugg">→ {{ f.suggestion }}</div>{% endif %}
   {% if f.kind == 'editorial' %}
   {% set check = f.data.verification %}
@@ -221,7 +229,7 @@ details.tech{margin-top:32px} details.tech > summary{cursor:pointer;color:var(--
 {%- endmacro %}
 {% set nfix, ncheck, nopt = groups.fix, groups.check, groups.optional %}
 <header>
-  <div class="report-brand"><img src="data:image/svg+xml;base64,{{ brand_mark }}" alt="">OnYourBox Review</div>
+  <div class="report-brand"><img src="data:image/svg+xml;base64,{{ brand_mark }}" alt="">OnYourBox Paper Review</div>
   <h1>{{ doc.title or file_name }}</h1>
   <div class="meta">{{ file_name }} · checked {{ created }}</div>
   <nav>

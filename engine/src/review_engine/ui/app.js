@@ -1,5 +1,5 @@
 "use strict";
-// OnYourBox Review UI: talks to the local engine server (same origin) with the per-session token.
+// OnYourBox Paper Review UI: talks to the local engine server (same origin) with the per-session token.
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -45,7 +45,7 @@ $$(".nav[data-view]").forEach((b) => b.addEventListener("click", () => show(b.da
 async function loadStatus() {
   state.status = await api("status");
   const st = state.status;
-  $("#version").textContent = "OnYourBox Review " + st.version;
+  $("#version").textContent = "OnYourBox Paper Review " + st.version;
   $("#home").textContent = st.home;
   $("#profile").innerHTML = st.profiles.map((p) => `<option value="${esc(p.id)}" title="${esc(p.description || "")}">${esc(p.title)}</option>`).join("");
   const saved = localStorage.getItem("pr-profile");
@@ -437,7 +437,7 @@ function renderAI(a) {
 
   // what is used now
   let now;
-  if (cur) now = `<span class="ok">●</span> Using <b>${esc(cur.label)}</b> <span class="dim">· ${cur.found === "OnYourBox Review" ? "downloaded" : "found in " + esc(cur.found)}</span>`;
+  if (cur) now = `<span class="ok">●</span> Using <b>${esc(cur.label)}</b> <span class="dim">· ${cur.found === "OnYourBox Paper Review" ? "downloaded" : "found in " + esc(cur.found)}</span>`;
   else if (a.source === "server" && a.server_model) now = `<span class="ok">●</span> Using your own AI server <span class="dim">· ${esc(a.server_model)}</span>`;
   else now = `<span class="warn-dot">●</span> Not set up. The checks still run, without AI reviewer comments.`;
   $("#ai-now").innerHTML = now;
@@ -475,7 +475,7 @@ function renderAI(a) {
   $("#ai-other").hidden = !a.runtime;
   $("#ai-list").innerHTML = a.models.map((m) => {
     const inUse = cur?.id === m.id;
-    const where = m.found ? (m.found === "OnYourBox Review" ? "Downloaded" : "In " + m.found) : gb(dlSize(a, m)) + " download";
+    const where = m.found ? (m.found === "OnYourBox Paper Review" ? "Downloaded" : "In " + m.found) : gb(dlSize(a, m)) + " download";
     const acts = inUse ? `<span class="small ok">In use</span>`
       : m.found ? `<button class="btn" data-ai-use="${m.id}">Use</button>`
       : `<button class="btn" data-ai-dl="${m.id}" ${busy ? "disabled" : ""}>Download</button>`;

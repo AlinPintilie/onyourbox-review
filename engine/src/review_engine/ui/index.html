@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OnYourBox Review</title>
+<title>OnYourBox Paper Review</title>
 <link rel="icon" type="image/svg+xml" href="/ui/mark.svg">
 <link rel="stylesheet" href="/ui/style.css">
 <link rel="stylesheet" href="/ui/questions.css">
@@ -11,7 +11,7 @@
 <body>
 <div class="shell">
   <aside class="side">
-    <div class="brand"><img src="/ui/mark.svg" width="32" height="32" alt=""><span>OnYourBox <em>Review</em></span></div>
+    <div class="brand"><img src="/ui/mark.svg" width="32" height="32" alt=""><span>OnYourBox <em>Paper Review</em></span><small class="beta">Beta</small></div>
     <button class="nav" data-view="new"><span class="plus">+</span> New check</button>
     <button class="nav" id="import-review"><span class="plus">↓</span> Import review</button>
     <input hidden type="file" accept=".zip" id="portable-file">
@@ -189,8 +189,14 @@
   <header>
     <button class="btn" id="review-close" autofocus>← View report</button>
     <h2 id="review-title"></h2>
+    <button class="btn" id="edit-text" hidden>Edit text</button>
+    <button class="btn" id="change-log" hidden>Change log</button>
     <button class="btn" hidden data-revised></button>
   </header>
+  <dialog id="edit-history">
+    <button class="btn" id="log-close">Close</button><h2>Change log</h2>
+    <div id="change-entries"></div>
+  </dialog>
   <div class="review-desk">
     <article tabindex="0" aria-label="Manuscript"></article>
     <aside aria-label="Findings">
@@ -205,7 +211,7 @@
   </div>
 </dialog>
 <script src="/ui/app.js"></script>
-<script src="/ui/revisions.js"></script>
-<script src="/ui/review.js"></script>
+<script src="/ui/revisions.js?v=edit1"></script>
+<script src="/ui/review.js?v=edit1"></script>
 </body>
 </html>

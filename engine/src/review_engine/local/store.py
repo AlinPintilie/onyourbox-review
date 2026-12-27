@@ -36,7 +36,7 @@ class DownloadError(RuntimeError):
 @dataclass
 class Found:
     path: Path
-    where: str  # "OnYourBox Review" | "LM Studio" | "Ollama"
+    where: str  # "OnYourBox Paper Review" | "LM Studio" | "Ollama"
     exact: bool  # the very file the catalog pins (sha256 / name+size); else the same model in another build
 
 
@@ -97,7 +97,7 @@ def find(model_id: str) -> Found | None:
     m = BY_ID[model_id]
     own = models_dir() / m.file
     if own.is_file() and own.stat().st_size == m.size:
-        return Found(own, "OnYourBox Review", True)
+        return Found(own, "OnYourBox Paper Review", True)
     return _in_lmstudio(m) or _in_ollama(m)
 
 

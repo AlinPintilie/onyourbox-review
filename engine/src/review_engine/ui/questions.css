@@ -5,4 +5,16 @@
 [data-question] del, [data-question] ins { display: block; margin: 6px 0; padding: 7px; border-radius: 5px; white-space: pre-wrap; }
 [data-question] del { background: rgba(235,65,58,.12); }
 [data-question] ins { background: rgba(48,180,90,.16); text-decoration: none; }
-[data-question] .btn[data-choice=save], [data-question] .btn[data-choice=apply] { background: var(--accent); color: var(--accent-text); }
+[data-question] .btn[data-choice=approve], [data-question] .btn[data-choice=save], [data-question] .btn[data-choice=apply] { background: var(--accent); color: var(--accent-text); }
+
+#review article.editing :is(p,h2)[data-editable] { cursor: text; }
+#review article.editing [data-editable]:hover { outline: 1px solid var(--accent); }
+#review article .manual { border-color: #34ac79; background: rgba(48,180,90,.09); }
+#review article textarea { display: block; width: 100%; box-sizing: border-box; padding: 10px; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--accent); border-radius: 6px; resize: vertical; }
+#review article .btn { margin: 6px 6px 0 0; font: 14px system-ui; }
+#edit-history { width: min(680px,90vw); max-height: 80vh; border: 1px solid var(--line); background: var(--panel); color: inherit; border-radius: 12px; padding: 22px; }
+#edit-history::backdrop { background: #0008; }
+#log-close { float: right; }
+#change-entries section { padding: 14px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+#change-entries :is(ins,del) { display: block; white-space: pre-wrap; padding: 8px; margin: 6px 0; background: rgba(48,180,90,.12); text-decoration: none; }
+#change-entries del { background: rgba(235,65,58,.12); }
