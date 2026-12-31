@@ -1,5 +1,37 @@
 "use strict";
 
+// Word-level changes between two versions of a sentence, or null when too little is left in common to read inline.
+function wordDiff(before, after) {
+  const a = before.match(/\S+/g) || [], b = after.match(/\S+/g) || [];
+  if (!a.length || !b.length || a.length * b.length > 250000) return null;
+  const n = Array.from({length: a.length + 1}, () => new Uint16Array(b.length + 1));
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--)
+    n[i][j] = a[i] === b[j] ? n[i + 1][j + 1] + 1 : Math.max(n[i + 1][j], n[i][j + 1]);
+  if (n[0][0] * 2 < Math.max(a.length, b.length)) return null;
+  // Runs of kept words, with the changed words before each. A single kept word between two changes joins them,
+  // so the reader sees one replaced phrase instead of fragments.
+  const parts = [];
+  let i = 0, j = 0, from = 0, to = 0;
+  const flush = () => {
+    if (i > from) parts.push({tag: "del", text: a.slice(from, i).join(" ")});
+    if (j > to) parts.push({tag: "ins", text: b.slice(to, j).join(" ")});
+  };
+  while (i < a.length || j < b.length) {
+    let same = 0;
+    while (i + same < a.length && j + same < b.length && a[i + same] === b[j + same]) same++;
+    const changed = i > from || j > to, end = i + same === a.length && j + same === b.length;
+    if (same > 1 || (same && (!changed || end))) {
+      flush();
+      parts.push({tag: "", text: a.slice(i, i + same).join(" ")});
+      from = i += same; to = j += same;
+    } else if (same) { i++; j++; }
+    else if (i < a.length && (j === b.length || n[i + 1][j] >= n[i][j + 1])) i++;
+    else j++;
+  }
+  flush();
+  return parts;
+}
+
 // Shared by the hosted Paper report and the manuscript dialog.
 function revisionControls(root, id, token, render) {
   const url = "/api/runs/" + encodeURIComponent(id) + "/revisions";
@@ -24,6 +56,18 @@ function revisionControls(root, id, token, render) {
       b.dataset.choice = choice;
       return b;
     }
+    function change(before, after) {
+      const parts = wordDiff(before, after);
+      if (!parts) { add("del", before); add("ins", after); return; }
+      const p = add("p", "");
+      p.className = "diff";
+      parts.forEach((part, i) => {
+        if (i) p.append(" ");
+        const el = part.tag ? document.createElement(part.tag) : null;
+        if (el) el.textContent = part.text;
+        p.append(el || part.text);
+      });
+    }
     if (mode === "keep" || mode === "revise") {
       const revise = mode === "revise";
       const label = revise ? "Your proposed wording" : "Reason or source (optional)";
@@ -39,8 +83,9 @@ function revisionControls(root, id, token, render) {
       return;
     }
     if (draft && !applied && (!saved || saved.choice === "later")) {
-      add("strong", box.dataset.clarification ? "Optional wording" : "AI draft · check against the source");
-      add("ins", draft);
+      add("strong", box.dataset.clarification ? "Optional wording" : "Suggested change");
+      change(box.dataset.original, draft);
+      if (!box.dataset.clarification) add("small", "AI draft. Check it against the source before approving.");
       if (box.dataset.format === "docx") action("Approve change", "approve");
       action("Edit suggestion", "revise");
       action("Keep original", "keep");
@@ -49,8 +94,7 @@ function revisionControls(root, id, token, render) {
     }
     if (saved?.choice === "revise") {
       add("strong", applied ? "Applied · your wording" : "Draft · not applied");
-      add("del", box.dataset.original);
-      add("ins", saved.text);
+      change(box.dataset.original, saved.text);
       if (box.dataset.format === "docx") {
         const b = action(applied ? "Undo" : "Apply to copy", "apply");
         b.dataset.edit = id;

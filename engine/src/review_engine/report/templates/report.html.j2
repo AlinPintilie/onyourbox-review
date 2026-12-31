@@ -45,13 +45,17 @@ h3{font-size:15px;font-weight:600;margin:0 0 8px}
 /* summary */
 .verdict-line{font-size:21px;font-weight:600;letter-spacing:-.01em;margin:4px 0 18px;line-height:1.35}
 .counters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:12px}
-.counter{all:unset;box-sizing:border-box;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:2px;opacity:.55;transition:opacity .15s,border-color .15s}
-.counter[aria-pressed=true]{opacity:1;border-color:var(--c)}
+.counter{all:unset;box-sizing:border-box;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:2px;transition:border-color .15s}
+.counter[aria-pressed=true]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
 .counter b{font-size:28px;font-weight:700;letter-spacing:-.02em;color:var(--c);line-height:1.1}
 .counter span{font-weight:600}
 .counter small{color:var(--muted);font-size:12.5px}
 .counter:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 35%,transparent)}
-.g-fix{--c:var(--fix)} .g-check{--c:var(--check)} .g-optional{--c:var(--optional)} .g-language{--c:var(--language)} .g-questions{--c:#a163e5}
+.g-fix{--c:var(--fix)} .g-check{--c:var(--check)} .g-optional{--c:var(--optional)} .g-language{--c:var(--language)} .g-questions{--c:#a163e5} .g-copied{--c:var(--accent)}
+.copied{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.copied > div{flex:1 1 320px}
+.copied .btn{white-space:nowrap}
+.copied .btn[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--accent)}
 .langbox{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;color:var(--muted);cursor:pointer;user-select:none}
 .langbox input{margin:0;accent-color:var(--accent)}
 .listbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 10px;flex-wrap:wrap}
@@ -82,7 +86,13 @@ details.how{margin:8px 0 0;font-size:13px;color:var(--muted)} details.how summar
 .quote{font-size:13.5px;background:var(--soft);border-left:3px solid var(--c,var(--line));padding:8px 10px;border-radius:6px;margin:6px 0 10px;white-space:pre-wrap}
 .ev{font-size:12.5px;color:var(--muted);margin-top:6px}
 .srcpdf,.srcweb{font-size:12.5px;margin-left:6px;white-space:nowrap}
-#flist .finding:not(.open) :is(.quote,.ev,.aibox){display:none}
+#flist .finding:not(.open,.claim) :is(.quote,.ev,.aibox){display:none}
+.finding.claim h4{font-size:16px;margin:6px 0 4px}
+.finding.claim .quote{margin:4px 0 0}
+.finding.claim .ev{margin-top:12px}
+.finding.claim details.how{margin-top:12px}
+.finding.claim details.how > *+*{margin-top:8px}
+.finding.claim:has([data-question] del,[data-question] ins) .loc{display:none}
 .toggle{all:unset;cursor:pointer;color:var(--accent);font-size:13px}
 .more{all:unset;cursor:pointer;color:var(--accent);font-size:14px;padding:6px 0}
 
@@ -168,27 +178,37 @@ details.tech{margin-top:32px} details.tech > summary{cursor:pointer;color:var(--
 </style>
 </head>
 <body>
+{% macro source(e, prefix='') -%}
+<div class="ev">{% if prefix %}{{ prefix }} · {% endif %}{{ e.label }}{% if e.page %}, p.{{ e.page }}{% endif %}{% if e.source_id in pdfs %} <a class="srcpdf" target="_blank" rel="noopener" data-sha="{{ e.source_id }}" data-page="{{ e.page or 1 }}" href="{{ pdf_base }}/{{ e.source_id }}.pdf#page={{ e.page or 1 }}">Open source ↗</a>{% elif e.source_id in weburl %} <a class="srcweb" target="_blank" rel="noopener" href="{{ weburl[e.source_id] }}">Open page ↗</a>{% endif %}</div>
+{%- endmacro %}
 {% macro fcard(f) -%}
 {% set g = group_of(f.kind, f.severity.value) %}
-<div class="finding g-{{ g }}{% if f.data.warning or f.data.question %} open{% endif %}" id="f-{{ f.id }}" data-g="{{ g }}">
+{% set claim = f.data.warning or f.data.question %}
+<div class="finding g-{{ g }}{% if claim %} claim{% endif %}" id="f-{{ f.id }}" data-g="{{ g }}">
   <div class="row"><span class="dot"></span><span class="cat">{{ group_names[g] }}{% if category_of(f.kind) != group_names[g] %} · {{ category_of(f.kind) }}{% endif %}</span>
+    {% if f.data.question %}<span>Question for the author</span>{% endif %}
     {% if f.origin == 'ai' %}<span>AI{% if f.confidence < 0.6 %}, unsure{% endif %}</span>{% endif %}
     {% if f.location %}<a class="jump" href="#{{ f.location.paragraph_id }}" data-goto="{{ f.id }}">Show in paper{% if f.location.page %} (p.{{ f.location.page }}){% endif %}</a>
     {% elif f.reference_index in ref_para %}<a class="jump" href="#{{ ref_para[f.reference_index] }}" data-goto="{{ f.id }}">Show in reference list</a>{% endif %}
   </div>
   {% set extra = f.evidence|selectattr('text')|list or (f.ai and f.origin != 'ai') or (f.location and f.location.text and not f.kind.startswith('similarity') and f.kind != 'self_similarity') %}
-  {% if f.data.question %}<div class="small dim">Question for the author</div>{% endif %}
-  {% if f.data.warning %}<strong class="bad">Check against the source</strong>{% endif %}
   <h4>{{ f.title }}</h4>
   {% if f.data.source_review %}<p>{{ f.message }}</p>
   <a href="{{ f.data.source_review.url }}" target="_blank" rel="noopener noreferrer">{{ f.data.source_review.label }}</a>{% endif %}
-  {% if f.data.question or f.data.warning or f.data.source_review %}
+  {% if f.data.warning %}
+  <div class="msg">{{ f.message|lead }}</div>
+  {% for e in f.evidence %}{% if e.text %}{{ source(e, 'Source') }}
+  <div class="quote">{{ e.text|truncate(320, False, '…', 20) }}</div>
+  {% endif %}{% endfor %}
+  {% endif %}
+  {% if claim %}{% if f.data.warning %}<div class="ev loc">In your paper</div>{% endif %}<div class="quote loc">{{ f.location.text }}</div>{% endif %}
+  {% if claim or f.data.source_review %}
   <div data-question="{{ f.id }}" data-original="{{ f.location.text }}" data-format="{{ doc.format }}"
        data-clarification="{{ 'yes' if f.data.source_review else '' }}"
        data-proposal="{{ f.data.source_review.proposal if f.data.source_review else (f.ai.proposal if f.ai and f.ai.proposal else '') }}"></div>
   {% endif %}
-  {% if f.data.question %}<div class="quote loc">{{ f.location.text }}</div>
-  <details class="how"><summary>Why this question?{% if f.evidence %} · {{ f.evidence[0].label }}{% endif %}</summary>
+  {% if claim %}
+  <details class="how"><summary>{{ 'Why this question?' if f.data.question else 'Details' }}{% if f.data.question and f.evidence %} · {{ f.evidence[0].label }}{% endif %}</summary>
   <div class="msg">AI assessment · {{ f.message }}</div>
   {% elif not f.data.source_review %}<div class="msg">{{ f.message }}</div>{% endif %}
   {% if f.suggestion %}<div class="sugg">→ {{ f.suggestion }}</div>{% endif %}
@@ -214,17 +234,15 @@ details.tech{margin-top:32px} details.tech > summary{cursor:pointer;color:var(--
   <button class="btn" hidden data-edit="{{ f.id }}" data-withdrawn="{{ 'true' if f.data.display == 'previous' else 'false' }}" data-new="{{ f.data.replacement }}">Accept change</button>
   {% endif %}
   {% endif %}
-  {% if f.data.question or f.data.warning %}
-  {% if f.evidence %}<div class="small dim">{{ 'Source passage' if f.ai and f.ai.evidence_verified else 'Related passage · context only' }}</div>{% endif %}
-  {% endif %}
-  {% if extra and not f.data.question %}<button class="toggle">{{ 'Hide evidence' if f.data.warning or f.data.question else 'Show evidence' }}</button>{% endif %}
+  {% if f.data.question and f.evidence %}<div class="small dim">{{ 'Source passage' if f.ai and f.ai.evidence_verified else 'Related passage · context only' }}</div>{% endif %}
+  {% if extra and not claim %}<button class="toggle">Show evidence</button>{% endif %}
   {% if f.ai and f.origin != 'ai' %}<div class="aibox">AI note: {{ f.ai.explanation }}{% if f.ai.severity_before %} (priority lowered; the matching-text score is unchanged){% endif %}</div>{% endif %}
-  {% if not f.data.question and f.location and f.location.text and not f.kind.startswith('similarity') and f.kind != 'self_similarity' %}<div class="quote loc">{{ f.location.text[:600] }}</div>{% endif %}
-  {% for e in f.evidence %}{% if e.text %}
-  <div class="ev">{{ e.label }}{% if e.page %}, p.{{ e.page }}{% endif %}{% if e.source_id in pdfs %} <a class="srcpdf" target="_blank" rel="noopener" data-sha="{{ e.source_id }}" data-page="{{ e.page or 1 }}" href="{{ pdf_base }}/{{ e.source_id }}.pdf#page={{ e.page or 1 }}">Open source ↗</a>{% elif e.source_id in weburl %} <a class="srcweb" target="_blank" rel="noopener" href="{{ weburl[e.source_id] }}">Open page ↗</a>{% endif %}</div>
+  {% if not claim and f.location and f.location.text and not f.kind.startswith('similarity') and f.kind != 'self_similarity' %}<div class="quote loc">{{ f.location.text[:600] }}</div>{% endif %}
+  {% for e in f.evidence %}{% if e.text and (not f.data.warning or e.text|length > 340) %}
+  {{ source(e) }}
   <div class="quote">{{ e.text[:900] }}</div>
   {% endif %}{% endfor %}
-  {% if f.data.question %}</details>{% endif %}
+  {% if claim %}</details>{% endif %}
 </div>
 {%- endmacro %}
 {% set nfix, ncheck, nopt = groups.fix, groups.check, groups.optional %}
@@ -264,14 +282,29 @@ details.tech{margin-top:32px} details.tech > summary{cursor:pointer;color:var(--
     {% if nfix %}{{ nfix }} {{ 'thing' if nfix == 1 else 'things' }} to fix{% if ncheck %}, {{ ncheck }} to check{% endif %}.
     {% elif ncheck %}Nothing serious found. {{ ncheck }} {{ 'point is' if ncheck == 1 else 'points are' }} worth checking.
     {% else %}No priority issues in the completed checks.{% endif %}
-    {% if source_count and r.scores.body_words %}<span class="dim">{{ r.scores.similarity_percent }}% of the text matches source material. Checked {{ source_count }} source{{ 's' if source_count != 1 else '' }}.</span>{% endif %}
   </p>
 
   <div class="counters">
-    {% for g, option in filters.items() %}
+    {% for g, option in filters.items() if g != 'copied' %}
     <button class="counter g-{{ g }}" data-g="{{ g }}" aria-pressed="false"><b>{{ option.count }}</b><span>{{ option.label }}</span><small>{{ group_help[g] }}</small></button>
     {% endfor %}
   </div>
+
+  {% set copied = filters.copied.count if filters.copied else 0 %}
+  {% set compared = (source_count or prior_count) and r.scores.body_words %}
+  {% if copied or compared %}
+  <h2>Copied text</h2>
+  <div class="copied" id="copied">
+    <div><b>{% if copied_open %}{{ copied_open }} {{ 'passage' if copied_open == 1 else 'passages' }} to check
+      {%- if copied > copied_open %}, {{ copied - copied_open }} optional{% endif %}.
+      {%- elif copied %}Nothing serious. {{ copied }} optional {{ 'passage' if copied == 1 else 'passages' }} to look at.
+      {%- else %}No passages flagged.{% endif %}</b>
+      {% if source_count and r.scores.body_words %}<div class="dim small">{{ r.scores.similarity_percent }}% of the text matches source material ({{ r.scores.matched_words }} of {{ r.scores.body_words }} words). Compared with {{ source_count }} source{{ 's' if source_count != 1 else '' }}, not the whole web.</div>
+      {% elif compared %}<div class="dim small">Compared only with your earlier papers.</div>{% endif %}
+    </div>
+    {% if copied %}<button class="btn" data-g="copied" aria-pressed="false">Show only these</button>{% endif %}
+  </div>
+  {% endif %}
 
   <div class="listbar">
     <h2>Findings</h2>
@@ -284,7 +317,6 @@ details.tech{margin-top:32px} details.tech > summary{cursor:pointer;color:var(--
 
   <h2>At a glance</h2>
   <div class="glance">
-    {% if source_count and r.scores.body_words %}<div><span>Text matching the sources</span><span><b>{{ r.scores.similarity_percent }}%</b> <span class="dim">({{ r.scores.matched_words }} of {{ r.scores.body_words }} words)</span></span></div>{% endif %}
     {% if prior_count and r.scores.body_words %}<div><span>Reused from your earlier papers</span><b>{{ r.scores.prior_similarity_percent }}%</b></div>{% endif %}
     <div><span>References checked against the full article</span><span><b>{{ r.scores.references_with_source }}</b> of {{ r.scores.references }} · <a href="#" data-go="sources">See sources</a></span></div>
     {% if r.ai and r.ai.claims %}{% set cs = r.ai.claims %}
@@ -440,16 +472,17 @@ $$('[data-jump]').forEach(a => a.addEventListener('click', e => {
 }));
 function esc(s){ return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 
-// Questions span the four primary groups. Toggling them off restores the previous selection.
+// Questions and copied text span the four primary groups. Toggling them off restores the previous selection.
 const G = {{ groups|tojson }};
 const on = new Set(G.fix || G.check ? ['fix', 'check'].filter(g => G[g]) : [G.optional || !G.language ? 'optional' : 'language']);
-let questionsOnly = false;
-const active = g => questionsOnly ? g === 'questions' : on.has(g);
+const CROSS = ['questions', 'copied'];
+let only = null;
+const active = g => only ? g === only : on.has(g);
 const okF = id => DATA.findings[id]?.filters.some(active);
 $$('button[data-g]').forEach(b => b.addEventListener('click', () => {
   const g = b.dataset.g;
-  if (g === 'questions') questionsOnly = !questionsOnly;
-  else if (questionsOnly) { questionsOnly = false; on.clear(); on.add(g); }
+  if (CROSS.includes(g)) only = only === g ? null : g;
+  else if (only) { only = null; on.clear(); on.add(g); }
   else if (on.has(g)) on.delete(g);
   else on.add(g);
   limit = PAGE;
@@ -479,7 +512,7 @@ spans.forEach(el => {
   (el.dataset.m || '').split(' ').filter(Boolean).forEach(m => (DATA.matches[m].fids || []).forEach(i => ids.add(i)));
   el._f = [...ids].filter(i => DATA.findings[i] && DATA.findings[i].group);
 });
-const shownEl = el => el._f.some(okF) || (!questionsOnly && el.tagName === 'MARK' && !el._f.length);
+const shownEl = el => el._f.some(okF) || (only !== 'questions' && el.tagName === 'MARK' && !el._f.length);
 const anchors = new Map();
 for (const el of spans) for (const id of el._f) if (!anchors.has(id)) anchors.set(id, el);
 let visible = [], cur = -1;
@@ -498,7 +531,7 @@ function openDetail(el, selected){
     const card = document.getElementById('f-' + id); if (!card) return;
     const c = card.cloneNode(true);
     c.removeAttribute('id'); c.hidden = false; c.classList.add('inpanel');
-    c.querySelectorAll(el ? '.jump, .quote.loc, .toggle' : '.jump, .toggle').forEach(x => x.remove());
+    c.querySelectorAll(el ? '.jump, .loc, .toggle' : '.jump, .toggle').forEach(x => x.remove());
     const k = DATA.findings[id].kind;
     if (ms.length && (k.startsWith('similarity') || k === 'self_similarity')) c.querySelectorAll('.ev, .quote').forEach(x => x.remove());
     html += c.outerHTML;
@@ -520,7 +553,7 @@ function gotoFinding(id){
   const el = spans.find(x => x._f.includes(id));
   if (!el) { show('summary'); const c = document.getElementById('f-' + id); if (c) { c.hidden = false; c.scrollIntoView({block:'center'}); flash(c); } return; }
   const g = DATA.findings[id].group;
-  if (!okF(id)) { questionsOnly = false; on.add(g); render(); }
+  if (!okF(id)) { only = null; on.add(g); render(); }
   show('paper');
   el.scrollIntoView({block:'center'});
   openDetail(el, id); flash(el);

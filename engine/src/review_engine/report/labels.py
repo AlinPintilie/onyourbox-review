@@ -14,6 +14,7 @@ GROUP_HELP = {
     "optional": "Suggestions and notes",
     "language": "Grammar, spelling and wording",
     "questions": "Already counted in the other groups",
+    "copied": "Already counted in the other groups",
 }
 
 
@@ -61,16 +62,22 @@ def group_counts(findings) -> dict[str, int]:
 
 
 def finding_filters(finding) -> list[str]:
-    """The first filter is the primary group. Questions also appear in a cross-group view."""
+    """The first filter is the primary group. Questions and copied text also have a cross-group view."""
     primary = group_of(finding.kind, finding.severity.value)
     if not primary:
         return []
-    return [primary, "questions"] if finding.data.get("question") else [primary]
+    out = [primary]
+    if finding.data.get("question"):
+        out.append("questions")
+    if category_of(finding.kind) == "Copied text":
+        out.append("copied")
+    return out
 
 
 def review_filters(findings) -> dict[str, dict]:
     counts = group_counts(findings)
     counts["questions"] = sum("questions" in finding_filters(f) for f in findings)
-    names = {**GROUPS, "questions": "Author questions"}
+    counts["copied"] = sum("copied" in finding_filters(f) for f in findings)
+    names = {**GROUPS, "questions": "Author questions", "copied": "Copied text"}
     return {key: {"label": names[key], "count": n} for key, n in counts.items()
-            if n or key not in ("language", "questions")}
+            if n or key not in ("language", "questions", "copied")}

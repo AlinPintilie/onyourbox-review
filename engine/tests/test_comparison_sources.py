@@ -352,3 +352,40 @@ def test_archive_header_doi_and_incidental_doi(tmp_path):
     result = run(doc, None, offline(tmp_path), all_library=True)
     assert result.references[0]["source_sha"] == article.sha
     assert {s["sha"] for s in result.sources} == {article.sha, unrelated.sha}
+
+
+def _html(tmp_path, doc, name):
+    options = ReviewOptions(paper=str(doc), privacy=0, ai=False, all_library=True,
+                            library=str(offline(tmp_path).library_dir))
+    return Path(review(options, tmp_path / name)["report"])
+
+
+def test_copied_text_section_says_what_was_found_and_when_nothing_was(tmp_path):
+    source(tmp_path, "An unrelated note about how volunteers count migrating birds near the northern lake every spring.")
+    html = _html(tmp_path, paper(tmp_path), "clean").read_text()
+    assert "No passages flagged." in html and "Compared with 1 source, not the whole web." in html
+    assert 'data-g="copied"' not in html
+    source(tmp_path, name="copied.txt")
+    html = _html(tmp_path, paper(tmp_path), "found").read_text()
+    assert "No passages flagged." not in html and 'data-g="copied"' in html
+    assert "Compared with 2 sources" in html
+
+
+@pytest.mark.skipif(not os.getenv("REVIEW_BROWSER"), reason="requires Chromium")
+def test_copied_text_button_shows_only_those_findings(tmp_path):
+    from playwright.sync_api import sync_playwright
+    source(tmp_path)
+    report = _html(tmp_path, paper(tmp_path), "found")
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.environ["REVIEW_BROWSER"])
+        page = browser.new_page()
+        page.set_default_timeout(5000)
+        page.goto(report.as_uri())
+        page.click("#copied button")
+        assert page.get_attribute("#copied button", "aria-pressed") == "true"
+        assert page.locator(".counter[aria-pressed=true]").count() == 0
+        shown = page.locator("#flist > .finding:visible .cat").all_inner_texts()
+        assert shown and all("Copied text" in text for text in shown)
+        page.click("#copied button")
+        assert page.locator(".counter[aria-pressed=true]").count()
+        browser.close()
