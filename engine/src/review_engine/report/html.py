@@ -58,6 +58,26 @@ def md(text: str) -> Markup:
     return Markup(" ").join(out)
 
 
+# Notes the claim checks append after the model's explanation (ai/stage.py). They stay under "Details".
+_NOTES = re.compile(r"\s*(?:\((?:Source|Checked against)[: ]| Also: )")
+_CAVEAT = re.compile(r"Only \d+ of the \d+ cited references could be checked \([^)]*\)\.")
+_CUT_OFF = re.compile(r"^(.*[.!?])\s+(?=[A-Z]).*\b(?:a|an|and|are|at|but|by|for|in|is|of|or|the|to|was|were|with)$", re.S)
+
+
+def lead(message: str) -> str:
+    """The explanation to show first: without the appended notes or a last sentence the model left unfinished.
+
+    A limit on what was checked is always kept. The full message is still shown under "Details"."""
+    text = _NOTES.split(message, maxsplit=1)[0].strip()
+    cut = _CUT_OFF.match(text)
+    if cut:
+        text = cut.group(1)
+    caveat = _CAVEAT.search(message)
+    if caveat and caveat.group() not in text:
+        text = f"{text} {caveat.group()}".strip()
+    return text or message
+
+
 def build_context(result, library_dir: Path | None = None, pdf_base: str | None = None,
                   source_links: bool | set[str] = True, accepted=()) -> dict:
     """``source_links``: link the sources' PDFs (True), none (False), or only these shas (an export)."""
@@ -159,7 +179,8 @@ def build_context(result, library_dir: Path | None = None, pdf_base: str | None 
         "brand_mark": base64.b64encode(resources.files("review_engine").joinpath("ui/mark.svg").read_bytes()).decode(),
         "r": result, "audit": audit if source_links is True else [], "doc": doc, "editorial_refs": editorial_context(result), "paragraphs": paragraphs, "colors": colors, "other": OTHER,
         "severities": [s.value for s in Severity], "ref_para": {i: v[0] for i, v in ref_span.items()},
-        "filters": review_filters(shown), "groups": groups, "group_names": GROUPS, "group_help": GROUP_HELP,
+        "filters": review_filters(shown),
+        "copied_open": sum(category_of(f.kind) == "Copied text" and group_of(f.kind, f.severity.value) in ("fix", "check") for f in shown), "groups": groups, "group_names": GROUPS, "group_help": GROUP_HELP,
         "group_of": group_of, "category_of": category_of, "shown": shown, "ref_findings": ref_findings,
         "by_sha": by_sha, "other_sources": [s for s in result.sources if s["sha"] not in ref_shas],
         "file_name": Path(result.manifest.get("paper") or doc.path).name,
@@ -175,6 +196,7 @@ def write_report(result, path: Path, library_dir: Path | None = None, pdf_base: 
     """``pdf_base``: where the report links source PDFs (default: the local library; "sources" for an export)."""
     env = Environment(autoescape=select_autoescape(default=True), trim_blocks=True, lstrip_blocks=True)
     env.filters["md"] = md
+    env.filters["lead"] = lead
     tpl = env.from_string(resources.files("review_engine.report").joinpath("templates/report.html.j2").read_text("utf-8"))
     path.write_text(tpl.render(**build_context(result, library_dir, pdf_base, source_links, accepted)), encoding="utf-8")
     return path

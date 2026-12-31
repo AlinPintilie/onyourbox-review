@@ -62,6 +62,8 @@ def test_approve_edit_and_undo(srv, tmp_path):
         page.click(".hist")
         page.click("#open-review")
         page.select_option("#review select", "fix")
+        assert page.locator("#review-detail .diff del").inner_text() == "40"
+        assert page.locator("#review-detail .diff ins").inner_text() == "44"
         page.click("#review-detail [data-choice=approve]")
         page.wait_for_selector("#review mark.applied")
         assert page.inner_text("#review mark.applied") == proposal
@@ -77,3 +79,17 @@ def test_approve_edit_and_undo(srv, tmp_path):
         browser.close()
     assert Document(revisions(r.dir, {"action":"export"})["file"]).paragraphs[1].text == custom
     assert Document(paper).paragraphs[1].text == text
+
+
+def test_lead_shows_the_explanation_without_appended_notes():
+    from review_engine.report.html import lead
+    first = "The claim states 40 records, but the source reports 44."
+    # an unfinished last sentence and the merged notes stay under Details
+    assert lead(first + " The interval at 1 year is (Source: [1] Doe 2020.) Not found anywhere in the cited text: 40."
+                " Also: Statement goes further than the cited source — Too broad. (Checked against [1] Doe 2020.)") == first
+    # a limit on what was checked is never hidden
+    caveat = "Only 1 of the 2 cited references could be checked (no source text for the others)."
+    assert lead(f"{first} (Source: [1] Doe 2020.) {caveat}") == f"{first} {caveat}"
+    # complete text is left alone, with or without a final full stop
+    assert lead("It reports 44 vs. 40 records") == "It reports 44 vs. 40 records"
+    assert lead("(Source: [1] Doe 2020.)") == "(Source: [1] Doe 2020.)"

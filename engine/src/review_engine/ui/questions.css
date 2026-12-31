@@ -5,6 +5,13 @@
 [data-question] del, [data-question] ins { display: block; margin: 6px 0; padding: 7px; border-radius: 5px; white-space: pre-wrap; }
 [data-question] del { background: rgba(235,65,58,.12); }
 [data-question] ins { background: rgba(48,180,90,.16); text-decoration: none; }
+[data-question] .diff { margin: 6px 0; padding: 10px 12px; border-radius: 6px; background: var(--soft, rgba(127,127,127,.1)); font-size: 14px; line-height: 1.65; }
+[data-question] .diff :is(ins,del) { display: inline; margin: 0; padding: 1px 3px; }
+[data-question] .diff ins { text-decoration: underline; text-underline-offset: 3px; }
+[data-question] .diff del { opacity: .8; }
+[data-question] small { display: block; margin-bottom: 6px; color: var(--muted); }
+[data-question] .btn[data-choice=later] { background: none; color: var(--muted); }
+[data-question] .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 [data-question] .btn[data-choice=approve], [data-question] .btn[data-choice=save], [data-question] .btn[data-choice=apply] { background: var(--accent); color: var(--accent-text); }
 
 #review article.editing :is(p,h2)[data-editable] { cursor: text; }

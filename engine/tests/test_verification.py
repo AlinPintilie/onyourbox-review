@@ -149,10 +149,10 @@ def test_primary_group_and_cross_group_questions_are_consistent():
                 finding("claim_not_supported", "minor", True), finding("claim_number_mismatch", "major"),
                 finding("parse_warning", "info")]
     assert [finding_filters(f) for f in findings] == [
-        ["language"], ["language"], ["optional"], ["optional", "questions"],
+        ["language"], ["language"], ["optional", "copied"], ["optional", "questions"],
         ["check", "questions"], ["fix"], []]
     assert {v["label"]:v["count"] for v in review_filters(findings).values()} == {
-        "Fix": 1, "Check": 1, "Optional": 2, "Language": 2, "Author questions": 2}
+        "Fix": 1, "Check": 1, "Optional": 2, "Language": 2, "Author questions": 2, "Copied text": 1}
 
 
 def test_publisher_heading_is_local_and_optional(tmp_path):
