@@ -108,11 +108,13 @@ annotated with reviewer comments (DOCX in → DOCX with comments; PDF in → ann
 
 **Similarity (plagiarism).**
 - Normalisation: Unicode NFKC, case folding, diacritics folded for matching (kept for display),
-  punctuation stripped, stemming with Snowball (language from config).
+  punctuation stripped, stemming with Snowball using the language of each source index.
 - Candidate detection: **winnowing** over word k-grams (default k=5, window w=4) — the MOSS approach;
-  fingerprints of every indexed source are stored once in the source library.
+  fingerprints of every indexed source are stored once in the source library. One shared fingerprint
+  qualifies a candidate for token verification. A separate exact pass checks paragraph boundaries
+  within a section, requiring at least four words on each side.
 - Exact alignment: candidate regions are extended/aligned (`rapidfuzz`) to produce exact spans on
-  both sides with a similarity ratio.
+  both sides with a similarity ratio. See [evaluation and limitations](docs/similarity-plan.md).
 - Classification: `identical` (≥0.95), `near-identical` (≥0.80) — both count in the score.
 - Exclusions (all configurable): bibliography section, text in quotes **with** an attached citation,
   matches shorter than **8 words**, user-defined boilerplate (e.g. ethics statements).
@@ -185,7 +187,7 @@ already caught by L1 go to `paraphrase_check`. These are reported **separately**
 | --- | --- | --- | --- |
 | **0 — Offline** | nothing | local sources only | |
 | **1 — Bibliography only** | DOIs/titles from the reference list (already public) | metadata validation, retraction checks, OA full text (Unpaywall, Europe PMC, PMC, PubMed) | **✔** |
-| **2 — Content search** | phrases/keywords from the paper | candidate sources the author did not cite | explicit opt-in per run |
+| **2 — Europe PMC search** | manually entered keywords or DOI | additional open-access articles | explicit opt-in per run |
 
 The report header always states the level used. Network calls go through one module with a log the
 user can inspect. No telemetry.

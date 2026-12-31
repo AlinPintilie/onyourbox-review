@@ -13,6 +13,7 @@ from .bibliography import parse_entry, split_entries
 from .language import detect_language
 
 _CAPTION_RE = re.compile(r"^(?:figure|fig\.|table|tabel|figura)\s*\d+", re.I)
+_KEYWORDS_RE = re.compile(r"^(?:key[ -]?words|cuvinte[ -]cheie|ключевые слова)\s*:", re.I)
 
 
 def file_sha256(path: str | Path) -> str:
@@ -24,8 +25,9 @@ def file_sha256(path: str | Path) -> str:
 
 
 def _normalise_heading(text: str) -> str:
+    text = text.lstrip(" \t■▪●•")
     text = re.sub(r"^(?:\d+(?:\.\d+)*\.?|[IVXLC]+\.)\s*", "", text.strip())
-    return text.strip().rstrip(":").strip().lower()
+    return text.strip().rstrip(":").strip().lower().replace("ţ", "ț").replace("ş", "ș")
 
 
 def _looks_like_entry(text: str) -> bool:
@@ -35,7 +37,7 @@ def _looks_like_entry(text: str) -> bool:
                 or re.search(r"[A-ZÀ-Þ][\w'’\-]+,?\s(?:[A-Z]\.?\s?){1,3},", t))
 
 
-def _raw_blocks(path: Path) -> tuple[str, list[dict]]:
+def _raw_blocks(path: Path, metadata: dict) -> tuple[str, list[dict]]:
     suffix = path.suffix.lower()
     if suffix == ".docx":
         from .docx_reader import read_blocks
@@ -43,7 +45,7 @@ def _raw_blocks(path: Path) -> tuple[str, list[dict]]:
     if suffix == ".pdf":
         from .layout import build_blocks, heading_levels
         from .pdf import read_lines
-        blocks = build_blocks(read_lines(path))
+        blocks = build_blocks(read_lines(path, metadata))
         levels = heading_levels(blocks)
         first_page_headings = [b for b in blocks if b["kind"] == "heading" and b["page"] == 1]
         title_size = max((b["size"] for b in first_page_headings), default=None)
@@ -57,8 +59,9 @@ def _raw_blocks(path: Path) -> tuple[str, list[dict]]:
 
 def load_document(path: str | Path, profile: Profile) -> Document:
     path = Path(path)
-    fmt, blocks = _raw_blocks(path)
-    ref_names = {n.lower() for n in profile.reference_sections}
+    metadata = {}
+    fmt, blocks = _raw_blocks(path, metadata)
+    ref_names = {_normalise_heading(n) for n in profile.reference_sections}
 
     paragraphs: list[Paragraph] = []
     superscripts: dict[str, list[tuple[int, int]]] = {}
@@ -87,19 +90,46 @@ def load_document(path: str | Path, profile: Profile) -> Document:
     # "References 1. Sung H, ..." (PDF): the heading and the first entry in one block
     split: list[dict] = []
     for b in blocks:
-        m = re.match(r"^\s*([A-Za-z][A-Za-z ]{3,30}?)\s+(?=(?:\[1\]|1[.)]?)\s+[A-ZÀ-Þ])", b["text"])
+        m = re.match(r"^\s*([^\W\d_][^\W\d_ ]*(?: [^\W\d_]+){0,3}):?\s+(?=(?:\[1\]|1[.)]?)\s+[A-ZÀ-Þ])", b["text"])
         if b["kind"] == "text" and m and _normalise_heading(m.group(1)) in ref_names:
             split += [{**b, "kind": "heading", "level": b.get("level") or 1, "text": m.group(1)},
                       {**b, "text": b["text"][m.end():], "superscripts": []}]
         else:
             split.append(b)
     blocks = split
+    # Running journal headers sometimes survive layout extraction in the middle
+    # of a multi-page bibliography. Require the same URL heading on distinct pages.
+    header_pages: dict[str, set] = {}
+    if fmt == "pdf":
+        for b in blocks:
+            if b["kind"] == "heading" and re.search(r"\b[\w.-]+\.(?:org|com)/", b["text"], re.I):
+                header_pages.setdefault(b["text"], set()).add(b.get("page"))
 
-    has_sections = any(b["kind"] == "heading" and b.get("level") != 0 for b in blocks)
+    has_sections = any(b["kind"] == "heading" and b.get("level") != 0
+                       and _normalise_heading(b["text"]) not in ref_names for b in blocks)
+    # Some journals use a numbered list without a bibliography heading. Restrict
+    # inference to the end of a PDF with multiple consecutive, dated entries.
+    inferred_refs = None
+    if fmt == "pdf" and not any(_normalise_heading(b["text"]) in ref_names for b in blocks):
+        for j in range(len(blocks) // 2, len(blocks)):
+            if not re.match(r"^(?:1\.|\[1\])\s+", blocks[j]["text"]):
+                continue
+            entries = split_entries([b["text"] for b in blocks[j:]])
+            if len(entries) >= 4 and all(num == i and re.search(r"\b(?:19|20)\d{2}\b", raw)
+                                         for i, (num, raw) in enumerate(entries[:4], 1)):
+                inferred_refs = j
+                break
     for i, b in enumerate(blocks):
         pid = f"p{i:04d}"
         text = b["text"]
-        if b["kind"] == "text" and len(text) < 60 and _normalise_heading(text.strip()) in ref_names:
+        if in_refs and b["kind"] == "heading" and len(header_pages.get(text, ())) > 1:
+            continue
+        if i == inferred_refs:
+            flush_refs()
+            section, in_refs = "References", True
+        if b["kind"] == "text" and len(text) < 60 and (
+            _normalise_heading(text) in ref_names or _normalise_heading(text) in {"date despre autor", "date despre autori"}
+        ):
             b = {**b, "kind": "heading", "level": b.get("level") or 1}  # "References" typed as a normal paragraph
         if in_refs and b["kind"] == "heading" and _looks_like_entry(text):
             b = {**b, "kind": "text"}  # an entry printed in bold or larger type does not end the list
@@ -125,8 +155,14 @@ def load_document(path: str | Path, profile: Profile) -> Document:
         if in_refs:
             ref_blocks.append(b)
             continue
-        if not seen_section_heading and (title is not None or has_sections):
+        if not seen_section_heading and has_sections:
             kind = ParagraphKind.front
+            # Some multilingual PDFs place the abstract heading *after* the
+            # abstracts in extraction order. A long paragraph followed by its
+            # keyword label is reviewable text, even before the first heading.
+            if (fmt == "pdf" and i + 1 < len(blocks) and _KEYWORDS_RE.match(blocks[i + 1]["text"])
+                    and len(text.split()) >= 40 and re.search(r"[.!?]\s+\S", text)):
+                kind = ParagraphKind.body
         elif _CAPTION_RE.match(text.strip()) and len(text) < 600:
             kind = ParagraphKind.caption
         else:
@@ -144,7 +180,7 @@ def load_document(path: str | Path, profile: Profile) -> Document:
     citations, style = cit.detect(paragraphs, len(references), superscripts)
     body_text = " ".join(p.text for p in paragraphs if p.kind == ParagraphKind.body)
     return Document(
-        path=str(path), format=fmt, sha256=file_sha256(path), title=title,
+        path=str(path), format=fmt, sha256=file_sha256(path), title=metadata.get("title") or title, doi=metadata.get("doi"),
         language=detect_language(body_text), paragraphs=paragraphs, citations=citations,
         references=references, citation_style=style,
     )

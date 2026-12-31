@@ -18,7 +18,7 @@ from pathlib import Path
 
 from ..detect.normalize import tokenize
 from ..detect.winnow import kgram_hashes, winnow
-from ..ingest.bibliography import DOI_RE, clean_doi
+from ..ingest.bibliography import DOI_RE, clean_doi, header_doi
 from ..ingest.language import detect_language
 from ..ingest.loader import file_sha256
 from ..ingest.pdf import read_pages
@@ -48,6 +48,10 @@ class SourceRecord:
     n_pages: int
     n_words: int
     meta: dict
+
+    @property
+    def is_prior(self) -> bool:
+        return self.origin == "prior" or bool(self.meta.get("prior_work"))
 
 
 @dataclass
@@ -84,20 +88,21 @@ class SourceLibrary:
         ext = SOURCE_TYPES.get(path.suffix.lower())
         if not ext:
             raise ValueError(f"Unsupported source file: {path.name}")
+        # A partial registry response must not erase a DOI or title from the PDF.
+        meta = {key: value for key, value in (meta or {}).items() if value is not None and value != ""}
         sha = file_sha256(path)
         existing = self.get(sha)
         if existing:  # get() returns None when indexed with other k/window -> re-index below
+            if origin == "prior" and not existing.is_prior:
+                meta["prior_work"] = True
             if meta:
-                merged = {**existing.meta, **meta}
-                self.db.execute("UPDATE sources SET meta=? WHERE sha=?", (json.dumps(merged), sha))
-                self.db.commit()
-                existing.meta = merged
+                self.update_meta(existing, meta)
             return existing
         dest = self.root / "files" / f"{sha}{ext}"
         if not dest.exists():
             shutil.copyfile(path, dest)
         pages, extra = _read(dest)
-        meta = {**extra, **(meta or {})}
+        meta = {**extra, **meta}
         text = "\n\n".join(pages)
         lang = detect_language(text)
         head = "\n".join(pages[:2])
@@ -136,9 +141,31 @@ class SourceLibrary:
         return SourceRecord(row[0], Path(row[1]), row[2], row[3], row[4], json.loads(row[5] or "[]"), row[6],
                             row[7], row[8], json.loads(row[9] or "{}"))
 
+    def primary_doi(self, rec: SourceRecord) -> str | None:
+        """Prefer publisher metadata. Read only a prefix for older manually imported records."""
+        if rec.meta.get("doi"):
+            return clean_doi(rec.meta["doi"])
+        # A line break after the slash can leave the flat DOI list empty.
+        row = self.db.execute("SELECT substr(text,1,6000) FROM pages WHERE sha=? AND page=1", (rec.sha,)).fetchone()
+        return header_doi(row[0]) if row else None
+
     def all(self) -> list[SourceRecord]:
         shas = [r[0] for r in self.db.execute("SELECT sha FROM sources ORDER BY added_at")]
-        return [r for r in (self.get(s) for s in shas) if r]
+        records = [r for s in shas if (r := self.get(s))]
+        verified = {r.meta["pmcid"] for r in records if r.meta.get("pmcid") and r.meta.get("pmc_main_pdf")}
+        return [r for r in records if not self._legacy_supplement(r, verified)]
+
+    def _legacy_supplement(self, rec: SourceRecord, verified: set[str]) -> bool:
+        """Keep old run evidence intact but don't reuse an attachment as the main article."""
+        if rec.origin != "fetched" or not rec.meta.get("pmcid") or rec.meta.get("pmc_main_pdf"):
+            return False
+        if rec.meta["pmcid"] in verified:
+            return True
+        head = self.db.execute("SELECT substr(text,1,400) FROM pages WHERE sha=? AND page=1", (rec.sha,)).fetchone()
+        return bool(head and any(re.fullmatch(
+            r"(?i)(?:supplement(?:ary|al)?(?: (?:information|materials?|data|appendix|table|figure))?"
+            r"|supporting information)(?:\s+(?:for\b.*|S?\d+\b.*))?",
+            line.strip()) for line in head[0].splitlines()[:3]))
 
     def text(self, sha: str) -> SourceText:
         if sha not in self._text_cache:
@@ -173,7 +200,8 @@ def _read(path: Path) -> tuple[list[str], dict]:
     """(pages of text, metadata found in the file). Files without pages give one "page"."""
     ext = path.suffix.lower()
     if ext == ".pdf":
-        return read_pages(path), {}
+        metadata = {}
+        return read_pages(path, metadata), metadata
     if ext == ".html":
         from ..ingest.webpage import read_html
 

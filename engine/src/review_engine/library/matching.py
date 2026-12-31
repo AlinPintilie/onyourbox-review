@@ -9,22 +9,24 @@ from ..model import Reference
 from .store import SourceLibrary, SourceRecord
 
 
-def match_sources(refs: list[Reference], sources: list[SourceRecord], library: SourceLibrary
-                  ) -> tuple[dict[int, str], dict[int, str]]:
+def match_sources(refs: list[Reference], sources: list[SourceRecord], library: SourceLibrary,
+                  metadata_only: set[str] | None = None) -> tuple[dict[int, str], dict[int, str]]:
     """Return (reference index -> source sha, reference index -> method)."""
+    metadata_only = metadata_only or set()
     out: dict[int, str] = {}
     how: dict[int, str] = {}
     by_doi = {r.doi: r.index for r in refs if r.doi}
 
     # 1) DOI: explicit metadata (fetched sources) wins, then the earliest DOI printed on the first pages
+    primary = {s.sha: library.primary_doi(s) for s in sources} if by_doi else {}
     for s in sources:
-        meta_doi = (s.meta.get("doi") or "").lower()
+        meta_doi = primary.get(s.sha)
         if meta_doi and meta_doi in by_doi and by_doi[meta_doi] not in out:
             out[by_doi[meta_doi]] = s.sha
             how[by_doi[meta_doi]] = "doi"
     used = set(out.values())
     for s in sources:
-        if s.sha in used:
+        if s.sha in used or s.sha in metadata_only or not by_doi or primary.get(s.sha):
             continue
         for d in s.dois:
             if d in by_doi and by_doi[d] not in out:
@@ -49,7 +51,9 @@ def match_sources(refs: list[Reference], sources: list[SourceRecord], library: S
 
     # 3) fuzzy title against the beginning of the source text
     pending_refs = [r for r in refs if r.index not in out and r.title and len(r.title) >= 20]
-    pending_src = [s for s in sources if s.sha not in used]
+    if not pending_refs:
+        return out, how
+    pending_src = [s for s in sources if s.sha not in used and s.sha not in metadata_only]
     scored = []
     heads = {s.sha: loose(library.text(s.sha).text[:6000]) for s in pending_src}
     for r in pending_refs:

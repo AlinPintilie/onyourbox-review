@@ -81,18 +81,19 @@ class Net:
 
     def get(self, url: str, params: dict | None = None, *, purpose: str, level: int = 1,
             binary: bool = False, cache: bool = True, max_bytes: int = 20 * 2**20,
-            public_only: bool = False, deadline: float = 180) -> tuple[int, bytes]:
+            public_only: bool = False, deadline: float = 180, redact_query: bool = False) -> tuple[int, bytes]:
         """GET with privacy check, log and cache. Returns (status, body). A body over ``max_bytes`` is dropped
         (status 0, logged as "too large"). ``public_only``: the link and every redirect must point to the public
         internet (status 0, logged as "not a public address" otherwise)."""
         self._require(level, purpose)
         req = self._client.build_request("GET", url, params=params)
         full = str(req.url)
+        log_url = full.partition("?")[0] if redact_query else full
         key = hashlib.sha256(full.encode()).hexdigest()
         if cache:
             row = self._db.execute("SELECT t, status, body FROM http WHERE key=?", (key,)).fetchone()
             if row and time.time() - row[0] < self.ttl_seconds:
-                self.log.append(NetEntry(time.time(), purpose, full, row[1], True))
+                self.log.append(NetEntry(time.time(), purpose, log_url, row[1], True))
                 return row[1], row[2]
         self._throttle(full)
         status: int | str
@@ -133,7 +134,7 @@ class Net:
             except httpx.HTTPError as e:
                 status = f"error: {type(e).__name__}"
                 time.sleep(1.0 * (attempt + 1))
-        self.log.append(NetEntry(time.time(), purpose, full, status, False))
+        self.log.append(NetEntry(time.time(), purpose, log_url, status, False))
         if isinstance(status, int) and cache and (status == 200 or status == 404):
             with self._db:
                 self._db.execute("INSERT OR REPLACE INTO http VALUES (?,?,?,?)", (key, time.time(), status, body))
@@ -159,8 +160,9 @@ class Net:
         """The status of the latest request as logged: a number, or a reason ("error: ConnectError", ...)."""
         return self.log[-1].status if self.log else 0
 
-    def get_json(self, url: str, params: dict | None = None, *, purpose: str, level: int = 1) -> tuple[int, dict | None]:
-        status, body = self.get(url, params, purpose=purpose, level=level)
+    def get_json(self, url: str, params: dict | None = None, *, purpose: str, level: int = 1,
+                 redact_query: bool = False) -> tuple[int, dict | None]:
+        status, body = self.get(url, params, purpose=purpose, level=level, redact_query=redact_query)
         if status != 200:
             return status, None
         try:

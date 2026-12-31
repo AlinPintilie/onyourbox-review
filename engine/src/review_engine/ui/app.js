@@ -96,7 +96,7 @@ function renderHistory() {
 // ---- new check ------------------------------------------------------------------------------------
 const PICK = {
   paper: { kind: "file", prompt: "Choose the paper to check", types: ["docx", "pdf"] },
-  sources: { kind: "folder", prompt: "Choose the folder with the PDFs of the cited articles" },
+  sources: { kind: "folder", prompt: "Choose a folder with comparison sources" },
   prior: { kind: "folder", prompt: "Choose the folder with your earlier papers" },
 };
 function setPath(key, path) {
@@ -107,6 +107,7 @@ function setPath(key, path) {
   s.textContent = path ? path.slice(0, -base(path).length) : "";
   b.classList.toggle("chosen", !!path);
   $(".fp-act", b).textContent = path ? "Change…" : "Choose…";
+  if (key !== "paper") $("#clear-" + key).hidden = !path;
   if (key === "paper") {
     if (path) { $("#paper-link").value = ""; $("#paper-link-hint").hidden = true; }
     $("#start").disabled = !paperValue();
@@ -134,17 +135,91 @@ $("#paper").addEventListener("input", () => ($("#start").disabled = !paperValue(
 $("#profile").addEventListener("change", (e) => localStorage.setItem("pr-profile", e.target.value));
 $("#ai").addEventListener("change", (e) => localStorage.setItem("pr-ai", e.target.checked ? "1" : "0"));
 
+for (const key of ["sources", "prior"]) {
+  $("#clear-" + key).onclick = () => {
+    setPath(key, "");
+    localStorage.removeItem("pr-last-" + key);
+  };
+}
+const libraryMode = $("#library-mode");
+const selectedArticles = new Set();
+let articles = [], visibleLimit = 100, resultCount = 0;
+function showArticles() {
+  const filter = $("#library-filter").value.trim().toLowerCase();
+  const results = articles.filter(a => [a.name, a.title, a.id].some(t => t?.toLowerCase().includes(filter)));
+  $("#library-list").innerHTML = results.slice(0, visibleLimit).map(a =>
+    `<label class="check"><input type="checkbox" value="${esc(a.id)}" ${selectedArticles.has(a.id) ? "checked" : ""}>
+      ${esc(a.name)}<small>${esc(a.title || "")} · ${a.words} words · ${esc(a.id.slice(0, 12))}</small></label>`
+  ).join("");
+  $("#library-more").hidden = results.length <= visibleLimit;
+  resultCount = results.length;
+  updateLibraryCount();
+}
+function updateLibraryCount() {
+  $("#library-count").textContent = articles.length
+    ? `${selectedArticles.size} selected · ${resultCount} found`
+    : "Your library has no eligible articles. Choose a sources folder first.";
+}
+$("#library-filter").oninput = () => { visibleLimit = 100; showArticles(); };
+$("#library-more").onclick = () => { visibleLimit += 100; showArticles(); };
+$("#library-list").onchange = e => {
+  const box = e.target;
+  if (box.checked) selectedArticles.add(box.value); else selectedArticles.delete(box.value);
+  updateLibraryCount();
+};
+libraryMode.onchange = async () => {
+  selectedArticles.clear();
+  visibleLimit = 100;
+  $("#library-more").hidden = true;
+  $("#library-filter").value = "";
+  $("#library-picker").hidden = libraryMode.value !== "choose";
+  $("#library-hint").hidden = libraryMode.value === "none";
+  if (libraryMode.value !== "choose") return;
+  articles = [];
+  $("#library-list").replaceChildren();
+  $("#library-count").textContent = "Reading your library…";
+  try {
+    articles = await api("library");
+    showArticles();
+  } catch (e) { $("#library-count").textContent = e.message; }
+};
+function updateDiscovery() {
+  $("#discover").disabled = !$("#online").checked;
+  if ($("#discover").disabled) $("#discover").checked = false;
+  $("#keyword-field").hidden = !$("#discover").checked;
+  if ($("#keyword-field").hidden) $("#keywords").value = "";
+}
+$("#online").onchange = $("#discover").onchange = updateDiscovery;
+updateDiscovery();
+
 $("#start").addEventListener("click", async () => {
   $("#new-error").textContent = "";
+  if (!$("#minwords").checkValidity()) {
+    $("#view-new details.more").open = true;
+    $("#minwords").reportValidity();
+    return;
+  }
   const online = $("#online").checked;
+  const terms = online && $("#discover").checked ? $("#keywords").value.trim() : "";
+  if ($("#discover").checked && terms.length < 3) {
+    $("#new-error").textContent = "Enter at least three characters for Europe PMC.";
+    $("#keywords").focus();
+    return;
+  }
+  if (libraryMode.value === "choose" && !selectedArticles.size) {
+    $("#new-error").textContent = "Select at least one article from the library.";
+    return;
+  }
   const body = {
     paper: paperValue(),
     sources: $("#sources").value.trim() || null,
     prior: $("#prior").value.trim() || null,
     profile: $("#profile").value,
-    privacy: online ? 1 : 0,
+    privacy: terms ? 2 : online ? 1 : 0,
+    search_terms: terms,
     fetch_missing: online,
-    all_library: $("#alllib").checked,
+    all_library: libraryMode.value === "all",
+    library_ids: libraryMode.value === "choose" ? [...selectedArticles] : [],
     min_words: +$("#minwords").value || 8,
     ai: $("#ai").checked,
     no_cache: $("#nocache").checked,
@@ -154,6 +229,10 @@ $("#start").addEventListener("click", async () => {
   try {
     const r = await api("runs", { method: "POST", body });
     state.runs.unshift(r);
+    $("#discover").checked = false;
+    updateDiscovery();
+    libraryMode.value = "none";
+    libraryMode.onchange();
     setPath("paper", "");
     $("#paper-link").value = ""; $("#paper-link-hint").hidden = true;
     openRun(r.id);
@@ -163,7 +242,7 @@ $("#start").addEventListener("click", async () => {
 // ---- one check ------------------------------------------------------------------------------------
 const STEPS = [
   ["Reading the paper", /^(Reading the paper|Downloading the (paper|article)|Downloading the open-access copy from PubMed)/],
-  ["Finding the cited articles", /^(Matching sources|Indexing source|Fetching open-access|Fetching cited web|Checking references)/],
+  ["Finding the cited articles", /^(Matching sources|Indexing source|Searching Europe PMC|Checking open-access|Fetching open-access|Fetching cited web|Checking references)/],
   ["Comparing text and citations", /^(Comparing text|Checking citations)/],
   ["AI review", /^AI/],
   ["Writing the report", /^Writing the annotated/],

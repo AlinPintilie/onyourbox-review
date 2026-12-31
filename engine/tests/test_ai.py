@@ -405,3 +405,41 @@ def test_merge_claim_findings_keeps_most_severe():
     c = Finding(kind="editorial", severity=Severity.minor, title="E", message="m3", location=loc)
     out = merge_claim_findings([a, b, c])
     assert [f.kind for f in out] == ["claim_number_mismatch", "editorial"] and "Overstated" in out[0].message
+
+
+def test_paraphrase_does_not_reclassify_quoted_sentence():
+    c = FakeClient({})
+    c.cfg.embed_model = "fake"
+    st = _stage(c)
+    p = st.ctx.doc.paragraphs[-1]
+    p.text = '“The lake level rose by more than five metres during the spring thaw” [1].'
+    st.sents[p.id] = [(0, len(p.text))]
+    st.ctx.quoted = [(p.id, 0, p.text.index("”") + 1)]
+    st.ctx.source_shas = ["x"]
+    st.index = lambda: None
+    st.paraphrase()
+    assert not st.findings and not c.seen
+
+
+def test_language_for_short_bilingual_passages():
+    from review_engine.ingest.language import passage_language
+    assert passage_language("În fiecare dimineață măsurăm temperatura apei de la marginea lacului.", "en") == "ro"
+    assert passage_language("The boats from each village are on the lake.", "ro") == "en"
+    assert passage_language("Data.", "de") == "de"
+
+
+def test_semantic_refinement_is_per_query_across_batches():
+    from types import SimpleNamespace
+    import numpy as np
+    from review_engine.ai.stage import _closest_passages
+
+    class Encoder:
+        def embed(self, texts):
+            return np.array([[1., 0.] if "lake" in t else [0., 1.] for t in texts])
+
+    chunks = [SimpleNamespace(text="The lake froze during a cold winter."),
+              SimpleNamespace(text="We counted ten birds on the beach.")]
+    queries = np.array([[1., 0.], [0., 1.]] * 65)
+    labels, scores = _closest_passages(queries, np.array([[.75, .2], [.1, .74]]), chunks, Encoder())
+    assert labels.tolist() == [0, 1] * 65
+    np.testing.assert_allclose(scores, .98)

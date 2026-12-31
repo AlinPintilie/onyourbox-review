@@ -74,6 +74,7 @@ class Profile(BaseModel):
             r"ethic(s|al)", r"data availability", r"declarations?", r"consent", r"abbreviations",
             r"publisher['’]?s note", r"supplementary (material|information|data)", r"informed consent",
             r"institutional review board", r"generative ai", r"orcid",
+            r"date despre autor(?:i)?", r"biografii(?:le)? autorilor", r"author biographies",
         ]
     )  # regexes on heading text: boilerplate sections excluded from similarity
     reference_sections: list[str] = Field(
@@ -134,6 +135,8 @@ def save_llm_config(cfg: LLMConfig) -> Path:
 class RunConfig(BaseModel):
     privacy_level: Literal[0, 1, 2] = 1
     fetch_missing_sources: bool = False
+    library_ids: list[str] = Field(default_factory=list)
+    search_terms: str = ""
     language: str = "en"
     profile: str = "generic"
     similarity: SimilarityConfig = Field(default_factory=SimilarityConfig)

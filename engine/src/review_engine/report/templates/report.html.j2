@@ -246,11 +246,25 @@ details.tech{margin-top:32px} details.tech > summary{cursor:pointer;color:var(--
   {% if r.ai and r.ai.error %}<div class="warnbox"><b>The AI checks did not run.</b> Only the automatic checks are included.</div>
   {% elif r.ai and r.ai.errors %}<div class="warnbox"><b>Some AI checks didn't finish</b> ({{ r.ai.errors|length }} of {{ r.ai.calls }}). Results may be incomplete; checking again usually completes them.</div>{% endif %}
 
+  {% set source_count = r.scores.get('source_count', r.sources|rejectattr('origin', 'equalto', 'prior')|list|length) %}
+  {% set prior_count = r.scores.get('prior_count', r.sources|selectattr('origin', 'equalto', 'prior')|list|length) %}
+  {% set discovery = r.manifest.get('discovery') %}
+  {% if not r.scores.body_words %}
+  <div class="warnbox"><b>Similarity unavailable.</b> No body text could be read. For scans, run OCR before checking again.</div>
+  {% elif not source_count %}
+  <div class="warnbox"><b>Source similarity unavailable.</b> No comparison source had enough readable text. Add a folder or select library articles.</div>
+  {% endif %}
+  {% if discovery %}
+  <div class="{{ 'warnbox' if not discovery.compared else 'dim small' }}">
+    {% if discovery.status == 'unavailable' %}Europe PMC search failed. The remaining checks continued.
+    {% else %}Europe PMC keyword search found {{ discovery.attempted }} eligible candidate(s). Compared {{ discovery.compared }} readable article(s) after exclusions.{% endif %}
+  </div>
+  {% endif %}
   <p class="verdict-line">
     {% if nfix %}{{ nfix }} {{ 'thing' if nfix == 1 else 'things' }} to fix{% if ncheck %}, {{ ncheck }} to check{% endif %}.
     {% elif ncheck %}Nothing serious found. {{ ncheck }} {{ 'point is' if ncheck == 1 else 'points are' }} worth checking.
-    {% else %}No problems found.{% endif %}
-    <span class="dim">{{ r.scores.similarity_percent }}% of the text matches the sources.</span>
+    {% else %}No priority issues in the completed checks.{% endif %}
+    {% if source_count and r.scores.body_words %}<span class="dim">{{ r.scores.similarity_percent }}% of the text matches source material. Checked {{ source_count }} source{{ 's' if source_count != 1 else '' }}.</span>{% endif %}
   </p>
 
   <div class="counters">
@@ -270,18 +284,19 @@ details.tech{margin-top:32px} details.tech > summary{cursor:pointer;color:var(--
 
   <h2>At a glance</h2>
   <div class="glance">
-    <div><span>Text matching the sources</span><span><b>{{ r.scores.similarity_percent }}%</b> <span class="dim">({{ r.scores.matched_words }} of {{ r.scores.body_words }} words)</span></span></div>
-    {% if r.scores.prior_similarity_percent %}<div><span>Reused from your earlier papers</span><b>{{ r.scores.prior_similarity_percent }}%</b></div>{% endif %}
+    {% if source_count and r.scores.body_words %}<div><span>Text matching the sources</span><span><b>{{ r.scores.similarity_percent }}%</b> <span class="dim">({{ r.scores.matched_words }} of {{ r.scores.body_words }} words)</span></span></div>{% endif %}
+    {% if prior_count and r.scores.body_words %}<div><span>Reused from your earlier papers</span><b>{{ r.scores.prior_similarity_percent }}%</b></div>{% endif %}
     <div><span>References checked against the full article</span><span><b>{{ r.scores.references_with_source }}</b> of {{ r.scores.references }} · <a href="#" data-go="sources">See sources</a></span></div>
     {% if r.ai and r.ai.claims %}{% set cs = r.ai.claims %}
     <div><span>Cited statements supported by their source</span><span><b>{{ cs|selectattr('verdict','equalto','supported')|list|length }}</b> of {{ cs|length }} · <a href="#claims" data-go="sources">See statements</a></span></div>{% endif %}
   </div>
   <details class="how"><summary>How is the matching-text score calculated?</summary>
     <p>It counts words in the main text that are identical or nearly identical (≥{{ (r.manifest.similarity.near_identical*100)|int }}%)
-    to a source, in runs of at least {{ r.manifest.similarity.min_words }} words, compared only with the {{ r.manifest.corpus|length }} source PDF(s)
-    of this check, not with the web. Not counted: the reference list;
+    to a source, in runs of at least {{ r.manifest.similarity.min_words }} words. Continuous matches can span two adjacent paragraphs.
+    Each matching word counts once. Earlier works have a separate score. AI suggestions about paraphrases and translations do not affect either percentage.
+    Coverage is limited to the listed sources. No web-wide scan was performed. Exclusions include the reference list;
     {% if r.scores.excluded_sections %}standard sections ({{ r.scores.excluded_sections|join(', ') }});{% endif %}
-    quotations with a citation; short phrases found in {{ r.manifest.similarity.common_phrase_sources }} or more sources.</p>
+    cited quotations, publisher boilerplate, statistics, abbreviation lists and short phrases found in {{ r.manifest.similarity.common_phrase_sources }} or more sources.</p>
   </details>
   <p class="disclaimer">These are pointers, not verdicts. Read each passage and its source before acting. Nothing here proves plagiarism or misconduct.</p>
 </section>
@@ -314,7 +329,7 @@ details.tech{margin-top:32px} details.tech > summary{cursor:pointer;color:var(--
     <aside id="aside">
       <div class="panel"><button class="btn close" id="dclose">Close</button><div id="detail">
         <h3>Click a marked passage</h3>
-        <p class="dim small">Coloured text matches a source; dashed means quoted and cited. Wavy underlines mark the other findings.
+        <p class="dim small">Coloured text matches a source; dashed text is excluded from the score. Wavy underlines mark the other findings.
           Use Next to go through them one by one.</p>
         {% if colors %}<details><summary class="small dim">Colours</summary><div class="legend">
         {% for s in r.sources if s.matched_words %}<div><span class="sw" style="background:{{ colors[s.sha] }}"></span>{{ s.label }} · {{ s.percent }}%</div>{% endfor %}
@@ -353,10 +368,10 @@ details.tech{margin-top:32px} details.tech > summary{cursor:pointer;color:var(--
 
   {% if other_sources %}
   <h2>Other files compared</h2>
-  <p class="dim small">Files you provided that are not in the reference list.</p>
+  <p class="dim small">Additional sources checked for text reuse.</p>
   <div class="tablewrap"><table>
     <tr><th>File</th><th class="num">Matching</th></tr>
-    {% for s in other_sources %}<tr><td>{% if s.sha in pdfs %}<a class="srcpdf" target="_blank" rel="noopener" data-sha="{{ s.sha }}" data-page="1" href="{{ pdf_base }}/{{ s.sha }}.pdf">{{ s.label or s.file }}</a>{% elif s.sha in weburl %}<a class="srcweb" target="_blank" rel="noopener" href="{{ weburl[s.sha] }}">{{ s.label or s.file }}</a>{% else %}{{ s.label or s.file }}{% endif %}{% if s.origin == 'prior' %} <span class="dim">(your earlier work)</span>{% endif %}</td><td class="num">{{ s.percent }}%</td></tr>{% endfor %}
+    {% for s in other_sources %}<tr><td>{% if s.sha in pdfs %}<a class="srcpdf" target="_blank" rel="noopener" data-sha="{{ s.sha }}" data-page="1" href="{{ pdf_base }}/{{ s.sha }}.pdf">{{ s.label or s.file }}</a>{% elif s.sha in weburl %}<a class="srcweb" target="_blank" rel="noopener" href="{{ weburl[s.sha] }}">{{ s.label or s.file }}</a>{% else %}{{ s.label or s.file }}{% endif %}{% if s.discovered %} <span class="dim">(Europe PMC search)</span>{% endif %}{% if s.words < r.manifest.similarity.min_words %} <span class="dim">(insufficient text)</span>{% endif %}{% if s.origin == 'prior' %} <span class="dim">(your earlier work)</span>{% endif %}</td><td class="num">{{ s.percent }}%</td></tr>{% endfor %}
   </table></div>
   {% endif %}
 
@@ -392,7 +407,7 @@ details.tech{margin-top:32px} details.tech > summary{cursor:pointer;color:var(--
     </table></div>
     {% endif %}
     <h3 style="margin-top:18px">Network requests ({{ r.network_log|length }})</h3>
-    <p class="dim small">Only bibliographic data (DOIs, reference text) is sent; the paper itself never is.</p>
+    <p class="dim small">Reference lookups use DOIs, citation text and cited addresses.{% if discovery %} The optional Europe PMC search also uses your typed keywords. These are omitted from this log.{% endif %}</p>
     <div class="tablewrap"><table>
       <tr><th>Purpose</th><th>Address</th><th>Status</th><th>Cached</th></tr>
       {% for n in r.network_log %}<tr><td>{{ n.purpose }}</td><td style="word-break:break-all">{{ n.url }}</td><td>{{ n.status }}</td><td>{{ 'yes' if n.cached else '' }}</td></tr>

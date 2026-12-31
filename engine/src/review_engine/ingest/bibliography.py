@@ -20,6 +20,38 @@ def clean_doi(doi: str) -> str:
     return doi.lower()
 
 
+def header_doi(text: str) -> str | None:
+    """Recognize standalone, publisher banner and repeated first-page DOI links."""
+    if "10." not in text:
+        return None
+    # Publisher title blocks often break the DOI immediately after "/" or ".".
+    text = re.sub(r"(10\.\d{4,9}/)[ \t]*\r?\n[ \t]*(?=[a-zA-Z0-9])", r"\1", text)
+    # A final period may also end a sentence. Join only a split suffix with
+    # a numeric component, such as a journal code followed by an article ID.
+    text = re.sub(r"(10\.\d{4,9}/\S+[.\-])[ \t]*\r?\n[ \t]*(?=[a-z.-]*\d)", r"\1", text)
+    lines = text.splitlines()
+    for line in lines[:12]:
+        if line.strip().lower().rstrip(":") in {"references", "bibliography", "referințe", "bibliografie"}:
+            break
+        match = re.fullmatch(r"(?i)\s*(?:doi\s*:?\s*|https?://(?:dx\.)?doi\.org/)?"
+                             r"(10\.\d{4,9}/[^\s]+)\s*", line)
+        if match:
+            return clean_doi(match.group(1))
+    # Some first pages print the same DOI in both a citation box and a footer.
+    # Require two identical resolver links, not just an incidental DOI in the prose.
+    first_page = re.split(r"(?im)^\s*(?:references|bibliography|referințe|bibliografie)\s*:?\s*$", text[:6000])[0]
+    # Publisher banners and page counters may be stripped later as running headers.
+    for line in first_page.splitlines():
+        banner = re.fullmatch(r"(?i)\s*(?:article|CZU:\s*\d.{0,90}|.{0,90}\bvol\.?\s+\d+.{0,40})\s+"
+                              r"https?://doi\.org/(10\.\d{4,9}/\S+)(?:\s+1 of \d+)?\s*", line)
+        if banner:
+            return clean_doi(banner[1])
+    links = [clean_doi(m) for m in re.findall(r"(?i)https?://doi\.org/(10\.\d{4,9}/[^\s<>]+)", first_page)]
+    if len(links) >= 2 and len(set(links)) == 1:
+        return links[0]
+    return None
+
+
 _PARTICLE_START = re.compile(r"(?:van|von|de|der|den|da|del|di|le|la)\s+[A-ZÀ-Þ][\w'’\-]+,")
 
 
@@ -32,7 +64,14 @@ def split_entries(blocks: list[str], lines: bool = True) -> list[tuple[int | Non
     """
     # A block may hold several entries when the PDF layout merged them: split at "N. " / "[N] "
     # boundaries followed by a non-digit or a year ("4. 2020 Alzheimer's disease facts...").
+    if blocks and re.match(r"^\s*\(1\)\s+", blocks[0]):
+        # ACS journals use (1) instead of [1]. Keep four-digit years intact.
+        blocks = [re.sub(r"(?<!\S)\((\d{1,3})\)(?=\s+[A-ZÀ-Þ])", r"[\1]", b) for b in blocks]
     joined = " ".join(b.strip() for b in blocks)
+    if lines:
+        # A duplicated list number can be attached directly to the surname
+        # during PDF extraction ("3. 3Petrescu"). Require the same number.
+        joined = re.sub(r"(?<!\S)(\d{1,3})\.\s+\1(?=[A-ZÀ-ÞȘȚŞŢĂ][a-zà-ÿășțşţ])", r"\1. ", joined)
     parts = re.split(r"(?:(?<=\s)|^)(?=(?:\[\d{1,4}\]|\d{1,4}\.)\s+(?:[^\s\d]|(?:1[6-9]|20)\d{2}\b)"
                      r"|\d{1,4}\s+[A-ZÀ-Þ][\w'’\-]*\s[A-Z]{1,3}\b)", joined)
     sequence = 0
@@ -271,8 +310,10 @@ def guess_title(raw: str) -> str | None:
     m = re.match(r"^[^:]{3,400}?(?:et al\.?)?\s*:\s+(.+?[.?!])(?:\s|$)", text)
     if m and re.search(r"[A-Z]{1,3}\b|et al", text[: m.start(1)]):
         return m.group(1).rstrip(".").strip()
-    # Vancouver: Surname AB, Surname CD. Title. Journal. 2020;...
-    m = re.match(r"^(?:[^.]*?\b[A-Z]{1,3}(?:,|\.)\s*)+?(?:et al\.?\s*)?(.+?[.?!])(?:\s|$)", text)
+    # Fallback for nonstandard Vancouver author blocks. Scan to the author
+    # terminator once. Repeating a pattern that can itself consume commas
+    # caused exponential backtracking on long lists of initials without a dot.
+    m = re.match(r"^[^.]*?\b[A-Z]{1,3}(?:\.|,\s*et al\.?)\s+(.+?[.?!])(?:\s|$)", text)
     if m and len(m.group(1)) > 15:
         return m.group(1).rstrip(".").strip()
     parts = [p.strip() for p in re.split(r"\.\s+", text) if p.strip()]

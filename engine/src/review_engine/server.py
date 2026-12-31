@@ -439,6 +439,15 @@ def make_handler(app: App):
                                   "auto_update": not (app.runs.root.parent / "no-update-check").exists(),
                                   "desktop_version": os.getenv("ONYOURBOX_DESKTOP_VERSION"),
                                   "native_dialogs": sys.platform == "darwin"})
+            if method == "GET" and seg == ["library"]:
+                from .library.store import SourceLibrary
+
+                library = SourceLibrary(default_home() / "library")
+                try:
+                    return self.json([{"id": s.sha, "name": s.original_name, "title": s.title, "words": s.n_words}
+                                      for s in reversed(library.all()) if not s.is_prior])
+                finally:
+                    library.close()
             if method == "POST" and seg == ["desktop-update"]:
                 if not os.getenv("ONYOURBOX_DESKTOP_VERSION"):
                     return self.err(404, "Updates require the desktop app.")
