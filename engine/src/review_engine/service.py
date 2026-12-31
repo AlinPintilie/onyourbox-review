@@ -5,12 +5,13 @@ Shared by the CLI (`onyourbox-review check`) and the local server used by the de
 
 from __future__ import annotations
 
+import re
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Callable, Iterator
 
 import yaml
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .config import LLMConfig, RunConfig, SimilarityConfig, default_home, load_llm_config
 
@@ -25,6 +26,8 @@ class ReviewOptions(BaseModel):
     privacy: int = 1
     fetch_missing: bool = False
     all_library: bool = False
+    library_ids: list[str] = Field(default_factory=list)
+    search_terms: str = ""
     library: str | None = None
     min_words: int = 8
     contact_email: str | None = None
@@ -43,11 +46,23 @@ class OptionsError(ValueError):
 
 
 def build_config(o: ReviewOptions, warn: Callable[[str], None] = lambda _m: None) -> tuple[RunConfig, set[str] | None]:
+    if o.min_words < 8:
+        raise OptionsError("Use a minimum passage length of at least eight words.")
+    if o.library_ids and o.all_library:
+        raise OptionsError("Choose individual library sources or the whole library.")
+    if any(not re.fullmatch(r"[a-f0-9]{12,64}", key) for key in o.library_ids):
+        raise OptionsError("Use source IDs from the local library list.")
+    terms = o.search_terms.strip()
+    if terms and o.privacy != 2:
+        raise OptionsError("Searching Europe PMC with your own keywords requires privacy level 2.")
+    if terms and not 3 <= len(terms) <= 160:
+        raise OptionsError("Enter 3 to 160 characters for the Europe PMC search.")
     if o.fetch_missing and o.privacy < 1:
         raise OptionsError("Downloading missing sources needs privacy level 1 or higher.")
     if o.tier and o.tier not in ("small", "medium", "large"):
         raise OptionsError("tier must be small, medium or large.")
     cfg = RunConfig(privacy_level=o.privacy, fetch_missing_sources=o.fetch_missing, profile=o.profile,
+                    library_ids=sorted(set(o.library_ids)), search_terms=terms,
                     similarity=SimilarityConfig(min_words=o.min_words), contact_email=o.contact_email or None)
     if o.library:
         cfg.library_dir = Path(o.library)
@@ -110,6 +125,8 @@ def review(o: ReviewOptions, out: Path, progress: Callable[[str], None] = lambda
     return {
         "paper": str(paper), "title": result.document.title, "format": result.document.format,
         "report": str(report.resolve()), "run_json": str((out / "run.json").resolve()),
+        "source_count": s["source_count"], "prior_count": s["prior_count"],
+        "discovery": result.manifest["discovery"],
         "annotated": ann, "similarity_percent": s["similarity_percent"],
         "prior_similarity_percent": s["prior_similarity_percent"], "matched_words": s["matched_words"],
         "body_words": s["body_words"], "references": s["references"],

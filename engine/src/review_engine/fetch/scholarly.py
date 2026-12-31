@@ -1,4 +1,4 @@
-"""Bibliographic lookups (privacy level 1: only reference-list data leaves the machine).
+"""Bibliographic lookups (level 1) and explicit keyword search (level 2).
 
 - Crossref: DOI metadata, update notices (retractions / corrections / expressions of concern, which
   include Retraction Watch data), bibliographic search for references without a DOI.
@@ -142,19 +142,27 @@ def europepmc_batch(net: Net, infos: list[WorkInfo], chunk: int = 40) -> None:
 def pmc_oa_pdf(net: Net, pmcid: str, dest_dir: Path, info: WorkInfo | None = None) -> Path | None:
     """Download the latest version of an open-access article PDF from the PMC open-data bucket. With ``info``,
     its licence is filled in from the bucket's metadata for that version ("CC BY" -> "cc by")."""
+    if not re.fullmatch(r"PMC[0-9]{1,12}", pmcid):
+        return None
     status, body = net.get(PMC_OA_BUCKET, {"list-type": "2", "prefix": f"{pmcid}."}, purpose="list open-access files")
     if status != 200:
         return None
+    # The same prefix also contains supplemental PDFs. Only the versioned article
+    # basename denotes the main text (https://pmc.ncbi.nlm.nih.gov/tools/pmcaws/).
     ns = {"s3": "http://s3.amazonaws.com/doc/2006-03-01/"}
-    keys = [k.text for k in ET.fromstring(body).findall(".//s3:Contents/s3:Key", ns) if k.text]
-    pdfs = sorted((k for k in keys if k.endswith(".pdf") and re.match(rf"^{pmcid}\.\d+/", k)),
-                  key=lambda k: int(k.split("/")[0].split(".")[1]))
-    if not pdfs:
+    try:
+        keys = ET.fromstring(body).findall(".//s3:Contents/s3:Key", ns)
+    except ET.ParseError:
         return None
-    status, data = net.get(f"{PMC_OA_BUCKET}/{pdfs[-1]}", purpose="download open-access PDF", binary=True, cache=False,
-                           max_bytes=MAX_PDF_BYTES)
-    if info is not None and status == 200:
-        info.license = pmc_oa_license(net, pdfs[-1].split("/")[0]) or info.license
+    main = re.compile(rf"({pmcid}\.([0-9]+))/\1\.pdf")
+    versions = [int(m[2]) for k in keys if (m := main.fullmatch(k.text or ""))]
+    if not versions:
+        return None
+    version = f"{pmcid}.{max(versions)}"
+    status, data = net.get(f"{PMC_OA_BUCKET}/{version}/{version}.pdf", purpose="download open-access PDF",
+                           binary=True, cache=False, max_bytes=MAX_PDF_BYTES)
+    if info is not None and status == 200 and data.startswith(b"%PDF"):
+        info.license = pmc_oa_license(net, version) or info.license
     if status != 200 or not data.startswith(b"%PDF"):
         return None
     dest_dir.mkdir(parents=True, exist_ok=True)
@@ -169,3 +177,30 @@ def pmc_oa_license(net: Net, version: str) -> str | None:
         version += ".1"
     _st, meta = net.get_json(f"{PMC_OA_BUCKET}/metadata/{version}.json", purpose="licence of the open-access copy")
     return ((meta or {}).get("license_code") or "").strip().lower() or None
+
+
+def search_open_articles(net: Net, terms: str) -> list[WorkInfo]:
+    """Only explicit user keywords are sent. Never derive a query from the manuscript."""
+    terms = terms.strip()
+    doi = re.fullmatch(r'(?i)(?:https?://(?:dx\.)?doi\.org/|doi:\s*)?(10\.\d{4,9}/[^\s"<>?#]+)', terms)
+    if doi:
+        terms = f'DOI:"{doi[1]}"'
+    status, data = net.get_json(
+        EUROPEPMC, {"query": f"({terms}) AND OPEN_ACCESS:Y", "format": "json", "resultType": "lite", "pageSize": 10},
+        purpose="manual Europe PMC keyword search", level=2, redact_query=True,
+    )
+    if status != 200 or not isinstance(data, dict) or not isinstance(data.get("resultList"), dict):
+        raise ValueError("Europe PMC search unavailable")
+    articles = {}
+    for row in data["resultList"].get("result") or []:
+        if not isinstance(row, dict) or row.get("hasPDF") == "N":
+            continue
+        if not re.fullmatch(r"PMC[0-9]{1,12}", str(row.get("pmcid"))):
+            continue
+        info = WorkInfo(doi=(row.get("doi") or "").lower())
+        _apply_epmc(info, row)
+        if info.open_access and not info.retracted:
+            articles.setdefault(info.pmcid, info)
+        if len(articles) == 3:
+            break
+    return list(articles.values())

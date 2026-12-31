@@ -64,6 +64,7 @@ class Document(BaseModel):
     path: str
     format: Literal["docx", "pdf"]
     sha256: str
+    doi: str | None = None
     title: str | None = None
     language: str = "en"
     paragraphs: list[Paragraph]

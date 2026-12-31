@@ -19,7 +19,7 @@ import numpy as np
 
 from ..config import Profile
 from ..detect.similarity import Match
-from ..ingest.language import detect_language
+from ..ingest.language import passage_language
 from ..library.store import SourceLibrary
 from ..model import Document, ParagraphKind
 from ..review.findings import SEVERITY_ORDER, Evidence, Finding, Location, Severity
@@ -40,6 +40,7 @@ TIERS = {
 PARAPHRASE_MIN_COSINE = 0.80  # sentence vs best source chunk (bge-m3); calibrated on the eval paper
 PARAPHRASE_SENTENCE_COSINE = 0.82  # sentence vs single source sentence
 PARAPHRASE_PREFILTER = 0.70
+TRANSLATION_PREFILTER = 0.65
 EDITS_PER_PARAGRAPH = 3
 _EDIT_PRIORITY = ["spelling", "grammar", "punctuation", "terminology", "clarity", "word_choice", "concision", "tone"]
 PARAPHRASE_CITED_MIN_COSINE = 0.88  # a cited source: report only very close paraphrase  # chunks this close get the sentence-level comparison
@@ -74,6 +75,63 @@ STR = {"type": "string"}
 
 def enum(*v):
     return {"type": "string", "enum": list(v)}
+
+
+def _closest_passages(queries, embeddings, chunks, client, query_languages=None, source_languages=None):
+    """Refine candidate chunks with single sentences, allowing for cross-language dilution."""
+    languages = source_languages or {}
+    leads = {}
+    if query_languages:
+        for i, chunk in enumerate(chunks):
+            if chunk.i < 5:
+                leads.setdefault(chunk.sha, []).append(i)
+
+    best = np.empty(len(queries), dtype=int)
+    scores = np.empty(len(queries), dtype=float)
+    batch = max(1, min(64, 1_000_000 // len(chunks)))
+    for start in range(0, len(queries), batch):
+        sims = queries[start:start + batch] @ embeddings.T
+        top = np.argsort(-sims, axis=1, kind="stable")[:, :6]
+        selected = []
+        for i, row in enumerate(top):
+            lang = query_languages[start + i] if query_languages else None
+            candidates = {}
+            for rank, k in enumerate(row):
+                sha = chunks[k].sha if languages else None
+                cross = bool(lang and languages.get(sha) and languages[sha] != lang)
+                if cross and sims[i, k] >= TRANSLATION_PREFILTER:
+                    candidates[int(k)] = True
+                    # A translated abstract sentence may retrieve a results section first.
+                    if rank == 0:
+                        candidates.update(dict.fromkeys(leads.get(sha, []), True))
+                elif rank < 2 and sims[i, k] >= PARAPHRASE_PREFILTER:
+                    candidates[int(k)] = False
+            selected.append(candidates)
+        texts, ranges = [], {}
+        for k in sorted({k for row in selected for k in row}):
+            text = chunks[k].text
+            first = len(texts)
+            texts.extend(text[a:b] for a, b in sentences.split(text) if len(text[a:b].split()) >= 6)
+            ranges[k] = slice(first, len(texts))
+        # Overlapping windows often contain the same sentence.
+        unique = dict.fromkeys(texts)
+        vectors = None
+        if texts:
+            encoded = dict(zip(unique, client.embed(list(unique))))
+            vectors = np.stack([encoded[t] for t in texts])
+        for i, row in enumerate(selected):
+            j = start + i
+            best[j], scores[j] = top[i, 0], sims[i, top[i, 0]]
+            for k in row:
+                if vectors is None or ranges[k].start == ranges[k].stop:
+                    continue
+                score = float(np.max(vectors[ranges[k]] @ queries[j]))
+                # Keep the original same-language calibration. A translation must also
+                # pass the unchanged 0.80 candidate threshold and the model review.
+                adjusted = score if row[k] else score - (PARAPHRASE_SENTENCE_COSINE - PARAPHRASE_MIN_COSINE)
+                if adjusted >= PARAPHRASE_MIN_COSINE and adjusted > scores[j]:
+                    best[j], scores[j] = k, adjusted
+    return best, scores
 
 
 class AIStage:
@@ -491,6 +549,16 @@ class AIStage:
         matched = {}
         for m in self.ctx.matches:
             matched.setdefault(m.paragraph_id, []).append((m.p_start, m.p_end))
+        for pid, start, end in self.ctx.quoted:
+            matched.setdefault(pid, []).append((start, end))
+        for pid, spans in matched.items():
+            merged = []
+            for start, end in sorted(spans):
+                if merged and start <= merged[-1][1]:
+                    merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+                else:
+                    merged.append((start, end))
+            matched[pid] = merged
         cands = []  # (pid, a, b)
         for p in self.paragraphs():
             for a, b in self.sents[p.id]:
@@ -498,9 +566,7 @@ class AIStage:
                     continue
                 cov = sum(max(0, min(b, me) - max(a, ms)) for ms, me in matched.get(p.id, []))
                 if cov > 0.5 * (b - a):
-                    continue  # already reported as copied text (L1)
-                if any(pid == p.id and qs <= a and b <= qe for pid, qs, qe in self.ctx.quoted):
-                    continue
+                    continue  # copied wording, boilerplate or quoted text
                 cands.append((p, a, b))
         if not cands:
             return
@@ -509,27 +575,10 @@ class AIStage:
             return
         sv = self.client.embed([CITE_MARK.sub("", p.text[a:b]) for p, a, b in cands])
         E = ix.embeddings()
-        sims = sv @ E.T
-        best = sims.argmax(axis=1)
-        bscore = sims[np.arange(len(cands)), best]
-        # stage 2: a paraphrased sentence is diluted inside a ~90-word chunk; compare it with the single
-        # source sentences of its closest chunks too
-        top = np.argsort(-sims, axis=1)[:, :2]
-        need = sorted({int(k) for i in range(len(cands)) for k in top[i] if sims[i, k] >= PARAPHRASE_PREFILTER})
-        if need:
-            ssents = [(k, ix.chunks[k].text[x:y]) for k in need for x, y in sentences.split(ix.chunks[k].text)
-                      if len(ix.chunks[k].text[x:y].split()) >= 6]
-            if ssents:
-                SV = self.client.embed([t for _, t in ssents])
-                owner = np.array([k for k, _ in ssents])
-                ss = sv @ SV.T
-                for i in range(len(cands)):
-                    mask = np.isin(owner, top[i])
-                    if not mask.any():
-                        continue
-                    j = int(np.argmax(np.where(mask, ss[i], -1)))
-                    if ss[i, j] >= PARAPHRASE_SENTENCE_COSINE and ss[i, j] - 0.02 > bscore[i]:
-                        best[i], bscore[i] = owner[j], ss[i, j] - 0.02  # map onto the 0.80 chunk scale
+        # Bound working memory for large archives. Refine a sentence only against its own
+        # nearest chunks, never against chunks nominated solely by other sentences.
+        langs = [passage_language(p.text[a:b], self.ctx.lang) for p, a, b in cands]
+        best, bscore = _closest_passages(sv, E, ix.chunks, self.client, langs, ix.lang)
         # merge consecutive sentences of a paragraph that hit the same source
         groups: list[dict] = []
         for i in np.argsort(-bscore, kind="stable"):
@@ -554,8 +603,12 @@ class AIStage:
 
         def one(g):
             src = " … ".join(c.text for c in g["chunks"])
-            return self.call("paraphrase", schema, 300, paper=g["p"].text[g["a"]:g["b"]],
-                             source=src, source_label=self.ctx.src_label(g["sha"]))
+            paper = g["p"].text[g["a"]:g["b"]]
+            g["src_lang"] = passage_language(src, ix.lang.get(g["sha"], ""))
+            g["paper_lang"] = passage_language(paper, self.ctx.lang)
+            return self.call("paraphrase", schema, 300, paper=paper, source=src, source_label=self.ctx.src_label(g["sha"]),
+                             paper_lang=prompts.LANGUAGE_NAMES.get(g["paper_lang"], "unknown"),
+                             source_lang=prompts.LANGUAGE_NAMES.get(g["src_lang"], "unknown"))
 
         for g in groups:
             g["chunks"] = sorted(g["chunks"], key=lambda c: c.i)[:2]  # same order in prompt and evidence
@@ -564,14 +617,14 @@ class AIStage:
                 self.stat("paraphrase", failed=1)
                 continue
             v = r["verdict"]
-            self.stat("paraphrase", **{v: 1})
             if v in ("independent", "common_knowledge"):
+                self.stat("paraphrase", **{v: 1})
                 continue
             p, a, b = g["p"], g["a"], g["b"]
-            src_lang = ix.lang.get(g["sha"]) or detect_language(" ".join(c.text for c in g["chunks"]))
-            par_lang = detect_language(p.text[a:b], default=self.ctx.lang)
+            src_lang, par_lang = g["src_lang"], g["paper_lang"]
             if v == "translation" and not (src_lang and par_lang and src_lang != par_lang):
                 v = "close_paraphrase"  # a translation needs two different, detected languages
+            self.stat("paraphrase", **{v: 1})
             ref = self.sha_ref.get(g["sha"])
             cited = ref is not None and ref in self.cited_in_par.get(p.id, set())
             label = self.ctx.src_label(g["sha"])
@@ -586,9 +639,9 @@ class AIStage:
             if v == "translation":
                 kind = "translation_cited" if cited else "translation_uncited"
                 sev = Severity.minor if cited else (Severity.minor if sent_cited else Severity.major)
-                title = "Passage translated from a cited source" if cited else "Passage translated from a source without citation"
+                title = "Possible translation of a cited passage" if cited else "Possible translation without a matching citation"
                 sugg = ("Rewrite the passage in your own words, or quote it as a translation with the citation."
-                        if cited else "Cite the source and rewrite the passage in your own words (translation counts as copying).")
+                        if cited else "Check both passages. If this is a translation, cite the source and identify the translated wording.")
             else:
                 kind = "paraphrase_cited" if cited else "paraphrase_uncited"
                 sev = (Severity.suggestion if cited or sent_cited else Severity.minor if par_cites else Severity.major)

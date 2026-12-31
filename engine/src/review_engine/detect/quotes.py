@@ -20,6 +20,8 @@ def quoted_spans(text: str, min_len: int = 15, max_len: int = 1500) -> list[tupl
     spans: list[tuple[int, int]] = []
     depth, start, straight = 0, -1, -1
     for i, ch in enumerate(text):
+        if ch == "“" and depth == 1 and text[start] == "„":
+            ch = "”"  # Romanian low-high quotation marks
         if ch in _OPEN:
             if depth == 0:
                 start = i
@@ -48,6 +50,7 @@ class Quote:
     end: int
     text: str
     refs: list[int]  # reference indices cited right before/after the quote
+    continuation: bool = False
 
 
 def find_quotes(doc: Document, resolved: list[list[int]]) -> list[Quote]:
@@ -67,12 +70,35 @@ def find_quotes(doc: Document, resolved: list[list[int]]) -> list[Quote]:
                 if 0 <= cs - qe <= _NEAR or 0 <= qs - ce <= _NEAR:
                     refs.extend(targets)
             out.append(Quote(p.id, qs, qe, inner, sorted(set(refs))))
+    # A paragraph break can occur inside a quotation, especially in extracted PDFs.
+    # Preserve local offsets on both sides and share the adjacent citation.
+    for left, right in zip(doc.paragraphs, doc.paragraphs[1:]):
+        if left.kind != ParagraphKind.body or right.kind != ParagraphKind.body or left.section != right.section:
+            continue
+        cut = len(left.text)
+        for start, end in quoted_spans(left.text + " " + right.text):
+            if start >= cut or end <= cut + 1:
+                continue
+            stop = end - cut - 1
+            first, second = left.text[start + 1:], right.text[:stop - 1]
+            if len(first.split()) + len(second.split()) < 4:
+                continue
+            before = {r for _, ce, refs in by_par.get(left.id, []) if 0 <= start - ce <= _NEAR for r in refs}
+            after = {r for cs, _, refs in by_par.get(right.id, []) if 0 <= cs - stop <= _NEAR for r in refs}
+            refs = sorted(before | after)
+            # Keep even very short ends for exclusion, but verify the entire quotation
+            # once so a short fragment cannot be matched independently by accident.
+            whole = (first + " " + second).strip()
+            out.append(Quote(left.id, start, cut, whole, refs))
+            out.append(Quote(right.id, 0, stop, second, refs, continuation=True))
     return out
 
 
 def verify(doc: Document, quotes: list[Quote], ref_sources: dict[int, str], library: SourceLibrary) -> list[Finding]:
     findings = []
     for q in quotes:
+        if q.continuation:
+            continue
         p = doc.paragraph(q.paragraph_id)
         loc = Location(paragraph_id=p.id, start=q.start, end=q.end, text=p.text[q.start:q.end], page=p.page)
         if not q.refs:

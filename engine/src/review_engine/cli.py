@@ -38,11 +38,13 @@ def check(
     out: Path = typer.Option(Path("review-output"), "--out", "-o", help="Output folder."),
     profile: str = typer.Option("generic", "--profile", "-p", help="Profile id or path to a profile YAML."),
     privacy: int = typer.Option(1, "--privacy", min=0, max=2,
-                                help="0 offline; 1 bibliography lookups (default); 2 content search (not implemented yet)."),
+                                help="0 offline; 1 bibliography lookups (default); 2 also permit a manual Europe PMC keyword search."),
     fetch_missing: bool = typer.Option(False, "--fetch-missing", help="Download open-access PDFs of cited sources that are missing (privacy >= 1)."),
-    all_library: bool = typer.Option(False, "--all-library", help="Compare against every source in the library, not just this run's."),
+    search_terms: str = typer.Option("", "--search-terms", help="Send these keywords to Europe PMC and try up to three open PDFs (privacy 2)."),
+    library_ids: Optional[list[str]] = typer.Option(None, "--library-id", help="Additional article ID from library list. Repeat to select several."),
+    all_library: bool = typer.Option(False, "--all-library", help="Compare against all library articles except earlier works."),
     library: Optional[Path] = typer.Option(None, "--library", help="Library folder (default ~/.onyourbox-review/library)."),
-    min_words: int = typer.Option(8, "--min-words", help="Ignore matches shorter than this many words."),
+    min_words: int = typer.Option(8, "--min-words", min=8, help="Ignore matches shorter than this many words."),
     contact_email: Optional[str] = typer.Option(None, "--contact-email", help="Optional e-mail for Crossref's polite pool."),
     no_ai: bool = typer.Option(False, "--no-ai", help="Deterministic checks only (no LLM)."),
     llm_url: Optional[str] = typer.Option(None, "--llm-url", help="OpenAI-compatible base URL (overrides llm.yaml)."),
@@ -62,6 +64,7 @@ def check(
         raise typer.BadParameter(f"file not found: {paper}", param_hint="PAPER")
     o = ReviewOptions(paper=paper, sources=str(sources) if sources else None, prior=str(prior) if prior else None,
                       profile=profile, privacy=privacy, fetch_missing=fetch_missing, all_library=all_library,
+                      library_ids=library_ids or [], search_terms=search_terms,
                       library=str(library) if library else None, min_words=min_words, contact_email=contact_email,
                       ai=not no_ai, llm_url=llm_url, model=model, embed_model=embed_model, tier=tier,
                       parallel=parallel, no_cache=no_cache,
@@ -73,14 +76,24 @@ def check(
         raise typer.Exit(2)
     ai_note = f", AI {cfg.llm.model} [{cfg.llm.tier}]" if cfg.llm else ""
     typer.echo(f"Reviewing {Path(paper).name if not is_link(paper) else paper} (profile {profile}, privacy level {privacy}{ai_note})", err=True)
-    s = review(o, out, progress=_progress)
+    try:
+        s = review(o, out, progress=_progress)
+    except ValueError as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(2)
     ann = s["annotated"]
     if ann.get("file"):
         annotated = f"{ann['file']} ({ann['comments']} comments" + (f", {ann['not_anchored']} not anchored)" if ann["not_anchored"] else ")")
     else:
         annotated = f"failed: {ann.get('error')}"
     typer.echo("")
-    typer.echo(f"Similarity: {s['similarity_percent']}%  ({s['matched_words']}/{s['body_words']} words)")
+    if s["source_count"] and s["body_words"]:
+        typer.echo(f"Similarity: {s['similarity_percent']}%  ({s['matched_words']}/{s['body_words']} words, {s['source_count']} sources)")
+    else:
+        typer.echo("Similarity unavailable: no usable comparison sources or manuscript text.")
+    if s["discovery"]:
+        d = s["discovery"]
+        typer.echo(f"Europe PMC: {d['status']}, {d['compared']} articles compared.")
     if s["prior_similarity_percent"]:
         typer.echo(f"Self-similarity: {s['prior_similarity_percent']}%")
     typer.echo(f"References: {s['references']} · with source PDF: {s['references_with_source']} · citations: {s['citations']}")
@@ -189,8 +202,12 @@ def library_list(library: Optional[Path] = typer.Option(None, "--library")):
     from .library.store import SourceLibrary
 
     lib = SourceLibrary(library or default_home() / "library")
-    for s in lib.all():
-        typer.echo(f"{s.sha[:12]}  {s.origin:8} {s.n_pages:>3}p  {(s.meta.get('doi') or (s.dois[:1] or [''])[0]):40.40}  {s.original_name}")
+    try:
+        for s in lib.all():
+            origin = "prior" if s.is_prior else s.origin
+            typer.echo(f"{s.sha[:12]}  {origin:8} {s.n_pages:>3}p  {(lib.primary_doi(s) or ''):40.40}  {s.original_name}")
+    finally:
+        lib.close()
 
 
 @library_app.command("add")

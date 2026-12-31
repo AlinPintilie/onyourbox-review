@@ -41,14 +41,30 @@
           <div class="hint" id="paper-link-hint" hidden>The article is downloaded from this link (or its open-access copy from PubMed Central) and checked like a file.</div>
         </div>
         <div class="field">
-          <label>Cited articles and web pages <span class="dim">(optional)</span></label>
+          <label>Comparison sources <span class="dim">(optional)</span></label>
           <button class="filepick" data-pick="sources" id="sources-pick">
             <span class="fp-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 6h6l2 2h10v11H3z"/></svg></span>
             <span class="fp-text"><b data-empty="Choose a folder…"></b><small></small></span>
             <span class="fp-act">Choose…</span>
           </button>
+          <button class="linkbtn" id="clear-sources" hidden>Clear sources folder</button>
           <input id="sources" class="pathin" placeholder="/path/to/folder" autocomplete="off" spellcheck="false" hidden>
-          <div class="hint">A folder with the sources you cited: PDFs, Word files, or web pages saved from your browser (File › Save Page As). Missing open-access articles and cited web pages are downloaded automatically.</div>
+          <div class="hint">Choose PDFs, Word documents, text files or saved web pages. Include uncited material to check for uncredited reuse. Files are copied into your local library.</div>
+        </div>
+        <div class="field">
+          <label for="library-mode">Local library</label>
+          <select id="library-mode">
+            <option value="none">Use only this check’s sources</option>
+            <option value="choose">Add selected articles from earlier checks</option>
+            <option value="all">Add all articles from earlier checks</option>
+          </select>
+          <div id="library-picker" hidden>
+            <input id="library-filter" type="search" class="linkin" aria-label="Filter library by title or file name" placeholder="Filter by title, file name or ID…" autocomplete="off">
+            <div class="library-list" id="library-list"></div>
+            <button class="linkbtn" id="library-more" hidden>Show more articles</button>
+            <div class="hint" id="library-count" role="status"></div>
+          </div>
+          <div id="library-hint" class="hint" hidden>Earlier works are scored separately. Leave out other drafts of your paper. A larger collection takes longer to check.</div>
         </div>
         <div class="field">
           <label for="profile">Type of paper</label>
@@ -62,18 +78,24 @@
         <details class="more">
           <summary>Advanced</summary>
           <label class="check"><input type="checkbox" id="online" checked> Look up references online
-            <small>Checks DOIs and retractions (Crossref, Europe PMC, doi.org) and downloads missing open-access articles (PubMed Central) and the web pages your references link to, or their Internet Archive copies. Only your reference list is used: each entry's DOI, or the entry's text when it has none. Your paper's text is never sent.</small></label>
+            <small>Checks DOIs and retractions (Crossref, Europe PMC, doi.org) and downloads missing open-access articles (PubMed Central) and the web pages your references link to, or their Internet Archive copies. Only your reference list is used: each entry's DOI, or the entry's text when it has none. No manuscript passages are sent automatically.</small></label>
+          <label class="check"><input type="checkbox" id="discover"> Find additional open-access articles
+            <small>When you start this check, Europe PMC receives the keywords you enter below. The app tries up to three public PDFs from PubMed Central. Keywords are saved in local review settings. Requires online lookups.</small></label>
+          <div class="field" id="keyword-field" hidden>
+            <label for="keywords">Europe PMC keywords or DOI</label>
+            <input id="keywords" autocomplete="off" maxlength="160" placeholder="e.g. coastal erosion sediment transport">
+          </div>
           <div class="field">
             <label>Your earlier papers <span class="dim">(optional, to check reuse of your own text)</span></label>
             <button class="filepick small-pick" data-pick="prior" id="prior-pick">
               <span class="fp-text"><b data-empty="Choose a folder…"></b><small></small></span>
               <span class="fp-act">Choose…</span>
             </button>
+            <button class="linkbtn" id="clear-prior" hidden>Clear earlier works folder</button>
             <input id="prior" class="pathin" placeholder="/path/to/folder" autocomplete="off" spellcheck="false" hidden>
           </div>
-          <label class="check"><input type="checkbox" id="alllib"> Also compare with articles from earlier checks</label>
           <label class="check"><input type="checkbox" id="nocache"> Ask the AI again instead of reusing earlier answers</label>
-          <label class="check inline">Shortest matching passage to report <input id="minwords" type="number" min="4" max="40" value="8"> words</label>
+          <label class="check inline">Shortest matching passage to report <input id="minwords" type="number" min="8" max="40" value="8"> words</label>
         </details>
 
         <div class="actions">

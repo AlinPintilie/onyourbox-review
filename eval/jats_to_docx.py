@@ -69,8 +69,13 @@ def convert(xml_path: str, out: str):
         for p in abstract.iter("p"):
             doc.add_paragraph(text(p))
     body = root.find("body")
-    for sec in body.findall("sec"):
-        add_section(doc, sec, 1)
+    if body.find("p") is not None:
+        doc.add_heading("Main text", level=1)
+    for child in body:
+        if child.tag == "sec":
+            add_section(doc, child, 1)
+        elif child.tag == "p" and text(child):
+            doc.add_paragraph(text(child))
     doc.add_heading("References", level=1)
     for ref in root.find(".//ref-list").findall("ref"):
         label = text(ref.find("label"))

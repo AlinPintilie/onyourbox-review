@@ -7,10 +7,10 @@
 [![tests](../../actions/workflows/tests.yml/badge.svg)](../../actions/workflows/tests.yml)
 [![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
 
-Local, evidence-first review of scientific papers: plagiarism/similarity against the cited sources,
+Local, evidence-first review of scientific papers: similarity against cited and uncited sources,
 citation and reference integrity, quotation checks, retraction checks — and, from M2, AI review with a
-local LLM: built into the app, or your own LM Studio / Ollama / llama.cpp server. Nothing about your paper
-leaves your machine; at privacy level 1 only bibliography lookups (DOIs, reference strings) do. See
+local LLM: built into the app, or your own LM Studio / Ollama / llama.cpp server. The local comparison runs on your computer.
+You can turn off reference lookups or explicitly supply keywords for Europe PMC. See
 [DESIGN.md](DESIGN.md).
 
 ## Download for Mac · Beta
@@ -92,7 +92,9 @@ open-access articles** produce reading copies that cannot be imported.
 
 | Check | How |
 | --- | --- |
-| Similarity with source PDFs | winnowing fingerprints + seed-and-extend alignment; identical / near-identical passages ≥ 8 words |
+| Text similarity | Source fingerprints and word alignment for passages ≥ 8 words, including continuous wording across adjacent paragraphs |
+| Local library | Add individual articles or all eligible articles from earlier checks |
+| Optional discovery | Search Europe PMC with your own keywords and try up to three open-access PDFs |
 | Exclusions | bibliography, boilerplate sections (contributions, disclosures…), quoted + cited text, common phrases found in 3+ sources |
 | Copied text vs citation | copied from a cited source without quotes · from a bibliography source not cited there · from a source missing from the bibliography |
 | Self-similarity | `--prior` folder with your earlier works, scored separately |
@@ -205,9 +207,22 @@ engine/.venv/bin/onyourbox-review check my-paper.docx \
 open review/report.html
 ```
 
-Options: `--privacy 0` (fully offline), `--prior DIR` (your earlier works), `--all-library` (compare
-against every source ever indexed), `--min-words N`. Sources are indexed once into
-`~/.onyourbox-review/library` and reused.
+### Check for reuse beyond the bibliography
+
+Select a **Comparison sources** folder, or use **Local library** to add individual articles or all eligible
+articles. A previous sources folder remains selected until you clear it. Use **Advanced → Your earlier papers**
+to score your own work separately. The app copies sources into `~/.onyourbox-review/library`.
+A file supplied as earlier work stays out of automatic library comparisons. You can explicitly supply it
+as a regular comparison source for another run. Remove drafts before comparing.
+
+From the CLI, run `onyourbox-review library list` and repeat `--library-id ID` for selected articles,
+or use `--all-library`. The threshold `--min-words N` defaults to eight and cannot be lower.
+
+**Advanced → Find additional open-access articles** requires online lookups. The CLI equivalent is
+`--privacy 2 --search-terms "coastal sediment transport"`. You can also paste a DOI or its doi.org link.
+Europe PMC receives the search terms you enter. The engine tries up to three open-access articles
+and looks for the main PDF in the PMC archive. The report lists the files actually compared.
+See [scope and evaluation](docs/similarity-plan.md), including the live search and PDF checks.
 
 Output: `report.html` (self-contained) and `run.json` (everything, incl. run manifest and network log).
 Same input + same configuration ⇒ identical results.
@@ -294,19 +309,21 @@ Tests: `cd engine && .venv/bin/python -m pytest`.
 
 ## Privacy
 
-The paper is read and checked on your computer. Its text is never sent anywhere. The services the app
-contacts, and what each receives:
+The paper is read on your computer. The table describes the data each service receives.
 
 | Service | When | What it receives |
 | --- | --- | --- |
 | Crossref (api.crossref.org) | privacy level 1 (default) | DOIs and reference strings from the reference list |
-| Europe PMC (ebi.ac.uk) | privacy level 1 | DOIs from the reference list |
+| Europe PMC (ebi.ac.uk) | privacy level 1 or higher | DOIs from the reference list |
+| Europe PMC keyword search | privacy level 2 with explicit terms | Keywords you enter |
 | doi.org | privacy level 1 | DOIs, to check they are registered |
-| PMC open-access bucket (pmc-oa-opendata.s3.amazonaws.com) | "download missing sources" | PMC ids of open-access cited articles |
+| PMC open-access bucket (pmc-oa-opendata.s3.amazonaws.com) | Missing-source downloads or keyword search | PMC IDs of candidate articles |
 | Hugging Face (huggingface.co) | only when you click Download in Settings | the request for a model file |
 | your own AI server | only if you set one up | the paper's text, to that server only |
 
-`--privacy 0` turns every review-time network call off. Every request of a review is listed in `run.json`.
+For offline checking, use a local paper with `--privacy 0` and either built-in AI or `--no-ai`.
+Pasting a paper link requests a download. Reference and discovery requests are listed in `run.json`.
+Manual search terms stay in the local app run options and are omitted from the report network log.
 An optional contact e-mail (`--contact-email`), if you give one, is sent to Crossref as its "polite pool" contact.
 
 **Sharing.** "Share with open-access articles" includes only articles the app downloaded under an open

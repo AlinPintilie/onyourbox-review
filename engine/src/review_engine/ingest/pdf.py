@@ -57,7 +57,24 @@ def join_lines(lines: list[str]) -> str:
     return re.sub(r"[ \t]+", " ", out)
 
 
-def read_pages(path: str | Path) -> list[str]:
+def _article_metadata(pdf, first_page: str) -> dict[str, str]:
+    from .bibliography import DOI_RE, clean_doi, header_doi
+    from ..detect.normalize import loose
+
+    result = {}
+    title = " ".join(pdf.get_metadata_value("Title").split())
+    # PDF generators often set the title to a filename or template name.
+    if 15 <= len(title) <= 500 and loose(title) and loose(title) in loose(first_page):
+        result["title"] = title
+    raw = pdf.get_metadata_value("doi") or pdf.get_metadata_value("DOI")
+    if DOI_RE.fullmatch(raw.strip()):
+        result["doi"] = clean_doi(raw)
+    elif doi := header_doi(first_page):
+        result["doi"] = doi
+    return result
+
+
+def read_pages(path: str | Path, metadata: dict | None = None) -> list[str]:
     """Cleaned text of every page, with running headers/footers removed."""
     pdf = pdfium.PdfDocument(str(path))
     try:
@@ -65,6 +82,8 @@ def read_pages(path: str | Path) -> list[str]:
         for i in range(len(pdf)):
             tp = pdf[i].get_textpage()
             pages.append(clean_text(tp.get_text_range()))
+        if pages and metadata is not None:
+            metadata.update(_article_metadata(pdf, pages[0]))
         return _strip_repeated_lines(pages)
     finally:
         pdf.close()
@@ -111,14 +130,40 @@ class Line:
     meta: dict = field(default_factory=dict)
 
 
-def read_lines(path: str | Path) -> list[Line]:
+def _reading_order(lines: list[Line], width: float) -> list[Line]:
+    """Recover a right-then-left pair of columns. Leave mixed layouts and tables alone."""
+    middle = width / 2
+    for i in range(6, len(lines) - 5):
+        if lines[i].top - lines[i - 1].top < 120:
+            continue
+        start = i
+        while start and lines[start - 1].x0 >= middle:
+            start -= 1
+        end = i
+        while end < len(lines) and lines[end].x1 <= middle:
+            end += 1
+        right, left = lines[start:i], lines[i:end]
+        if min(len(left), len(right)) < 6:
+            continue
+        if any(col[0].top - col[-1].top < 120 or any(b.top > a.top + 5 for a, b in zip(col, col[1:]))
+               for col in (right, left)):
+            continue
+        if abs(left[0].top - right[0].top) < 60:
+            return lines[:start] + left + right + lines[end:]
+    return lines
+
+
+def read_lines(path: str | Path, metadata: dict | None = None) -> list[Line]:
     """Lines with typography and geometry, headers/footers removed (paper structure recovery)."""
     pdf = pdfium.PdfDocument(str(path))
     pages_lines: list[list[Line]] = []
     try:
         for pno in range(len(pdf)):
-            tp = pdf[pno].get_textpage()
-            pages_lines.append(_page_lines(tp, pno + 1))
+            page = pdf[pno]
+            tp = page.get_textpage()
+            if pno == 0 and metadata is not None:
+                metadata.update(_article_metadata(pdf, clean_text(tp.get_text_range())))
+            pages_lines.append(_reading_order(_page_lines(tp, pno + 1), page.get_width()))
     finally:
         pdf.close()
     rep = _repeated_keys([[l.text for l in pl] for pl in pages_lines])

@@ -1,4 +1,4 @@
-"""M1 pipeline: L0 ingest + L1 deterministic checks (+ privacy-level-1 reference lookups)."""
+"""Review pipeline: ingest, source selection, deterministic checks and optional AI."""
 
 from __future__ import annotations
 
@@ -17,11 +17,12 @@ from ..detect import numbers, quotes, references, rules
 from ..detect.similarity import Match, SimilarityEngine, coverage
 from ..fetch.http import Net
 from ..fetch.web import fetch_web, norm_url
-from ..ingest.bibliography import DOI_RE, clean_doi
-from ..ingest.loader import load_document
+from ..ingest.bibliography import DOI_RE, clean_doi, header_doi
+from ..ingest.loader import file_sha256, load_document
 from ..library.matching import match_sources
 from ..library.store import SourceLibrary, SourceRecord
 from ..model import Document, ParagraphKind
+from .corpus import discover, explicit_source, select_library, separate_corpora
 from .findings import SEVERITY_ORDER, Evidence, Finding, Location, Severity
 
 Progress = Callable[[str], None]
@@ -41,11 +42,20 @@ class RunResult(BaseModel):
 
 
 def _paper_doi(doc: Document) -> str | None:
+    cited = {r.doi for r in doc.references if r.doi}
+    if doc.doi and doc.doi not in cited:
+        return doc.doi
     for p in doc.paragraphs[:12]:
-        if p.kind in (ParagraphKind.front, ParagraphKind.body, ParagraphKind.heading):
-            m = DOI_RE.search(p.text)
-            if m:
-                return clean_doi(m.group(1))
+        # A DOI in the introduction is usually a citation, not the paper's identifier.
+        if p.kind == ParagraphKind.body:
+            doi = header_doi(p.text)
+        elif p.kind in (ParagraphKind.front, ParagraphKind.heading):
+            match = DOI_RE.search(p.text)
+            doi = clean_doi(match.group(1)) if match else None
+        else:
+            continue
+        if doi and doi not in cited:
+            return doi
     return None
 
 
@@ -86,6 +96,8 @@ def _source_files(folder: Path | None) -> list[Path]:
 
 def run(paper: str | Path, sources_dir: str | Path | None, cfg: RunConfig, prior_dir: str | Path | None = None,
         progress: Progress | None = None, all_library: bool = False, ai_tasks: set[str] | None = None) -> RunResult:
+    if cfg.search_terms and cfg.privacy_level != 2:
+        raise ValueError("Manual keyword search requires privacy level 2.")
     say = progress or (lambda _m: None)
     t0 = time.time()
     profile = load_profile(cfg.profile)
@@ -103,33 +115,46 @@ def run(paper: str | Path, sources_dir: str | Path | None, cfg: RunConfig, prior
         for i, f in enumerate(_source_files(Path(sources_dir) if sources_dir else None), start=1):
             say(f"Indexing source {i}: {f.name}")
             try:
+                if file_sha256(f) == doc.sha256:
+                    continue
                 rec = lib.add_file(f, origin="user")
             except Exception as e:  # noqa: BLE001 - one unreadable file must not stop the check
                 say(f"Skipped {f.name}: {type(e).__name__}: {e}")
                 continue
-            if rec.sha != doc.sha256:
-                user_sources.append(rec)
+            user_sources.append(explicit_source(rec))
         prior_sources = []
         for f in _source_files(Path(prior_dir) if prior_dir else None):
             try:
-                prior_sources.append(lib.add_file(f, origin="prior"))
+                if file_sha256(f) != doc.sha256:
+                    prior_sources.append(lib.add_file(f, origin="prior"))
             except Exception as e:  # noqa: BLE001
                 say(f"Skipped {f.name}: {type(e).__name__}: {e}")
 
         # ---- reference metadata (privacy level >= 1) ------------------------------------------
         infos = {}
-        if cfg.privacy_level >= 1 and doc.references:
-            from ..detect.refcheck import lookup
+        records = lib.all()
+        extra = select_library(records, cfg.library_ids, all_library, {s.sha for s in prior_sources})
+        search = None
+        discovered = []
+        if cfg.privacy_level >= 1 and (doc.references or cfg.search_terms):
             net = Net(cfg.privacy_level, cfg.library_dir / "http_cache.sqlite3", cfg.contact_email)
+        if net is not None and cfg.search_terms:
+            discovered, search = discover(net, cfg.search_terms, lib, records, say)
+        if net is not None and doc.references:
+            from ..detect.refcheck import lookup
             infos, ref_findings = lookup(doc, net, say)
             findings += ref_findings
 
         # library sources previously fetched for these DOIs are reused without network access
         ref_dois = {r.doi for r in doc.references if r.doi} | {i.doi for i in infos.values()}
         known = {s.sha for s in user_sources}
+        discovered_pmcids = {s.meta["pmcid"] for s in discovered if s.meta.get("pmcid")}
+        # A verified main PDF supersedes any older download with that PMCID.
+        if discovered_pmcids:
+            extra = [s for s in extra if s.origin != "fetched" or s.meta.get("pmcid") not in discovered_pmcids]
         ref_urls = {norm_url(r.url) for r in doc.references if r.url}
-        reused = [s for s in lib.all() if s.sha not in known and (
-            (s.origin == "fetched" and s.meta.get("doi") in ref_dois) or
+        reused = [s for s in records if not s.is_prior and s.sha not in known and (
+            (s.origin == "fetched" and s.meta.get("doi") in ref_dois and s.meta.get("pmcid") not in discovered_pmcids) or
             (s.origin == "web" and s.meta.get("url") and norm_url(s.meta["url"]) in ref_urls))]
         lic = {i.doi: i.license for i in infos.values() if i.license}
         for s in reused:  # fetched before licences were recorded
@@ -139,10 +164,15 @@ def run(paper: str | Path, sources_dir: str | Path | None, cfg: RunConfig, prior
                 from ..fetch.scholarly import pmc_oa_license
                 if found := pmc_oa_license(net, s.meta["pmcid"]):
                     lib.update_meta(s, {"license": found})
-        run_sources = user_sources + reused
+        paper_doi = _paper_doi(doc)
+        run_sources, prior_sources = separate_corpora(
+            user_sources + reused + extra + discovered, prior_sources, doc.sha256, paper_doi, lib)
 
         say("Matching sources to references")
-        ref_src, how = match_sources(doc.references, run_sources, lib)
+        # Archive articles may mention many unrelated DOIs. Only use their own metadata
+        # for citation links, never a DOI buried in the text of an arbitrary library item.
+        supplemental = {r.sha for r in extra + discovered} - {r.sha for r in user_sources + reused}
+        ref_src, how = match_sources(doc.references, run_sources, lib, metadata_only=supplemental)
 
         if cfg.fetch_missing_sources and net is not None:
             missing = [r for r in doc.references if r.index not in ref_src and r.index in infos]
@@ -155,7 +185,7 @@ def run(paper: str | Path, sources_dir: str | Path | None, cfg: RunConfig, prior
                 path = pmc_oa_pdf(net, info.pmcid, cfg.library_dir / "downloads", info)
                 if path:
                     rec = lib.add_pdf(path, origin="fetched", meta={"doi": info.doi, "pmcid": info.pmcid,
-                                                                     "title": info.title, "via": "PMC OA",
+                                                                     "title": info.title, "via": "PMC OA", "pmc_main_pdf": True,
                                                                      "license": info.license})
                     run_sources.append(rec)
                     ref_src[r.index] = rec.sha
@@ -182,17 +212,16 @@ def run(paper: str | Path, sources_dir: str | Path | None, cfg: RunConfig, prior
                 if wf.dead:
                     findings.append(_dead_link(r, wf))
 
-        # the published version of the paper itself must not count as a source
-        paper_doi = _paper_doi(doc)
-        if paper_doi:
-            run_sources = [s for s in run_sources if s.meta.get("doi") != paper_doi and (s.dois[:1] != [paper_doi])]
-        comparison = list(run_sources)
-        if all_library:
-            seen = {s.sha for s in comparison}
-            comparison += [s for s in lib.all() if s.sha not in seen and s.origin != "prior" and s.sha != doc.sha256]
-
+        # Recheck after downloads, including links to the paper itself.
+        comparison, prior_sources = separate_corpora(run_sources, prior_sources, doc.sha256, paper_doi, lib)
+        compared = {s.sha for s in comparison}
+        ref_src = {ri: sha for ri, sha in ref_src.items() if sha in compared}
+        how = {ri: method for ri, method in how.items() if ri in ref_src}
+        discovered_ids = {s.sha for s in discovered if s.n_words >= cfg.similarity.min_words}
+        if search is not None:
+            search["compared"] = len(compared & discovered_ids)
+        say(f"Comparing text with {len(comparison)} sources and {len(prior_sources)} earlier works")
         # ---- similarity ------------------------------------------------------------------------
-        say("Comparing text with sources")
         # a boilerplate heading may carry a suffix: "Ethics statement", "Funding information", "Conflict of interest"
         excluded_rx = [re.compile(rf"^(?:{x})\b", re.I) for x in profile.excluded_sections]
         skip = {p.id for p in doc.paragraphs
@@ -292,9 +321,9 @@ def run(paper: str | Path, sources_dir: str | Path | None, cfg: RunConfig, prior
             words = per_source.get(s.sha, 0) if s.origin != "prior" else per_prior.get(s.sha, 0)
             sources_out.append({
                 "sha": s.sha, "label": src_label(s.sha), "title": s.title, "file": s.original_name,
-                "origin": s.origin, "reference_index": src_ref.get(s.sha), "pages": s.n_pages, "words": s.n_words,
+                "discovered": s.sha in discovered_ids, "origin": s.origin, "reference_index": src_ref.get(s.sha), "pages": s.n_pages, "words": s.n_words,
                 "matched_words": words, "percent": round(100 * words / total, 2) if total else 0.0,
-                "doi": s.meta.get("doi") or (s.dois[0] if s.dois else None), "license": s.meta.get("license"),
+                "doi": lib.primary_doi(s), "license": s.meta.get("license"),
                 "url": s.meta.get("url"), "archived": s.meta.get("archived"),
             })
         sources_out.sort(key=lambda x: -x["matched_words"])
@@ -317,6 +346,8 @@ def run(paper: str | Path, sources_dir: str | Path | None, cfg: RunConfig, prior
 
         sev_counts = {s.value: sum(1 for f in findings if f.severity == s) for s in Severity}
         scores = {
+            "source_count": sum(s.n_words >= cfg.similarity.min_words for s in comparison),
+            "prior_count": sum(s.n_words >= cfg.similarity.min_words for s in prior_sources),
             "similarity_percent": round(100 * covered / total, 2) if total else 0.0,
             "prior_similarity_percent": round(100 * prior_cov / total, 2) if total else 0.0,
             "body_words": total, "matched_words": covered,
@@ -335,7 +366,10 @@ def run(paper: str | Path, sources_dir: str | Path | None, cfg: RunConfig, prior
             "fetch_missing_sources": cfg.fetch_missing_sources, "config_hash": cfg.hash(profile),
             "language": lang, "similarity": cfg.similarity.model_dump(),
             "corpus": [{"sha": s.sha, "file": s.original_name, "origin": s.origin} for s in comparison + prior_sources],
-            "compared_against": "run sources + whole library" if all_library else "sources of this run",
+            "compared_against": ("run sources + whole library" if all_library else
+                                 "run sources + selected library articles" if cfg.library_ids else "sources of this run"),
+            "library_count": len(compared & {s.sha for s in extra}),
+            "discovery": search,
         }
         report = None
         ai_audit = None
@@ -399,7 +433,7 @@ def _mark_common_phrases(matches: list[Match], cfg) -> None:
     """Short passages found in many different sources are common phrasing (exclude from the score)."""
     src = [m for m in matches if m.corpus == "sources" and not m.excluded]
     for m in src:
-        if m.words > cfg.common_phrase_max_words:
+        if m.meta.get("split_words", m.words) > cfg.common_phrase_max_words:
             continue
         others = {o.source_sha for o in src if _overlaps(m, o)}
         if len(others) >= cfg.common_phrase_sources:
@@ -409,7 +443,57 @@ def _mark_common_phrases(matches: list[Match], cfg) -> None:
 STAT_WORDS = {"hr", "or", "rr", "ci", "aor", "ahr", "irr", "smd", "md", "wmd", "auc", "vs", "versus", "and", "the", "of",
               "in", "with", "for", "to", "a", "an", "p", "n", "mean", "median", "sd", "iqr", "range", "adjusted",
               "95", "confidence", "interval", "ratio", "hazard", "odds", "risk", "relative", "difference"}
-ABBR_ITEM = re.compile(r"\b[A-Z][A-Za-z0-9\-]{0,12}(?:\s[A-Z][A-Za-z0-9\-]{0,12})?,\s[a-z]")
+# Require a list structure. Capitalized transitions such as "However," are frequent
+# in long paragraphs and by themselves convey nothing about abbreviations.
+ABBR_ITEM = re.compile(r"(?:^|[;\n])\s*(?:Abbreviations:\s*)?[A-Z][A-Za-z0-9\-]{1,12},\s+[a-z]")
+PUBLISHER_TEXT = re.compile(
+    r"(?:all authors have read and agreed to the published version of the manuscript"
+    r"|(?:conflicts? of interest:\s*)?the authors declare no conflicts? of interest"
+    r"|(?:funding:\s*)?this research received no external funding"
+    r"|(?:funding:\s*)?the author\(s\) received no specific funding for this work"
+    r"|no use, distribution or reproduction is permitted which does not comply with these terms"
+    r"|springer nature remains neutral with regard to jurisdictional claims in published maps and institutional affiliations"
+    r"|(?:the supporting information is available free of charge at|complete contact information is available at:)"
+    r" https?://\S+"
+    r"|(?:ACS [\w ]{1,60} )?https?://pubs\.acs\.org/journal/\w+"
+    r"(?: © \d{4} The Authors\. Published by American Chemical Society)?"
+    r"|access metrics & more article recommendations \S* supporting information"
+    r"|https?://\S+(?:\s+https?://\S+)*)[.]?", re.I)
+
+# Only recognize standard rights notices with both their opening and closing
+# formulas. A paper discussing open licences can mention Creative Commons freely.
+RIGHTS_OPEN = re.compile(
+    r"(?:this (?:article is licensed under a|is an open[- ]access article (?:distributed )?under the terms of the)"
+    r" creative commons attribution|all claims expressed in this article are solely those of the authors)", re.I)
+RIGHTS_END = re.compile(
+    r"(?:original author and source are credited|original work is properly cited|accepted academic practice"
+    r"|does not comply with these terms|credit line to the data|guaranteed or endorsed by the publisher"
+    r"|creativecommons\.org/licenses/[\w./-]+)[.)]*$", re.I)
+
+
+def _publisher_match(text: str, start: int, end: int) -> bool:
+    if PUBLISHER_TEXT.fullmatch(" ".join(text[start:end].split())):
+        return True
+    if len(text) > 1800:
+        return False
+    paragraph = " ".join(text.replace("\u200b", "").split())
+    opening = RIGHTS_OPEN.search(paragraph)
+    if not opening:
+        return False
+    paragraph = re.sub(r"creati\s*vecommo\s*ns\.org", "creativecommons.org", paragraph, flags=re.I)
+    if not RIGHTS_END.search(paragraph):
+        return False
+    # Publisher names and copyright lines can precede the notice in a PDF block.
+    # Do not suppress a substantive sentence before it.
+    prefix = " ".join(text[:end].replace("\u200b", "").split())
+    if len(prefix) < opening.end():
+        return False
+    before = len(" ".join(text[:start].replace("\u200b", "").split()))
+    lead = paragraph[before:opening.start()].strip()
+    return not lead or bool(re.fullmatch(
+        r"(?:(?:© )?(?:The Authors?(\(s\))? )?\d{4}\. )?Open Access|et al\.|"
+        r"(?:under https?://\S+ )?(?:© )?\d{4} The Author\(s\)\. [\w -]+ published by Wiley-VCH GmbH\.",
+        lead, re.I))
 
 
 def _is_statistics_or_abbreviations(text: str) -> bool:
@@ -420,7 +504,10 @@ def _is_statistics_or_abbreviations(text: str) -> bool:
         return True
     digits = sum(1 for t in toks if any(ch.isdigit() for ch in t))
     content = [t for t in toks if t.isalpha() and len(t) >= 3 and t.lower() not in STAT_WORDS]
-    return digits / len(toks) >= 0.3 or len(content) < 6 or len(ABBR_ITEM.findall(text)) >= 3
+    # Short prose can have several prepositions. Keep the stricter filter for numeric runs.
+    minimum = 6 if digits else min(6, max(4, (len(toks) + 1) // 2))
+    items = len(ABBR_ITEM.findall(text))
+    return digits / len(toks) >= 0.3 or len(content) < minimum or (items >= 3 and len(toks) <= 12 * items)
 
 
 _REF_DEPENDENT = {"citation_unresolved", "reference_uncited", "citation_out_of_order", "citation_mismatch"}
@@ -457,8 +544,12 @@ def _parse_health(doc: Document, findings: list[Finding]) -> list[Finding]:
 def _mark_statistics(matches: list[Match], doc: Document) -> None:
     for m in matches:
         if not m.excluded:
-            p = doc.paragraph(m.paragraph_id)
-            if p is not None and _is_statistics_or_abbreviations(p.text[m.p_start:m.p_end]):
+            spans = m.meta.get("split_spans", [(m.paragraph_id, m.p_start, m.p_end)])
+            passage = " ".join(doc.paragraph(pid).text[start:end] for pid, start, end in spans)
+            text = doc.paragraph(m.paragraph_id).text
+            if _publisher_match(text, m.p_start, m.p_end) or PUBLISHER_TEXT.fullmatch(" ".join(passage.split())):
+                m.excluded = "publisher_boilerplate"
+            elif _is_statistics_or_abbreviations(passage):
                 m.excluded = "statistics_or_abbreviations"
 
 
@@ -515,18 +606,21 @@ def _similarity_findings(doc: Document, matches: list[Match], cited_in_par: dict
         what = "identical to" if m.cls == "identical" else "nearly identical to"
         also = f" The same passage also matches {len(g) - 1} other source(s)." if len(g) > 1 else ""
         data = {"words": m.words, "ratio": m.ratio, "class": m.cls, "sources": len(g)}
+        if "split_words" in m.meta:
+            data["split_words"] = m.meta["split_words"]
+            also += f" Part of a continuous {m.meta['split_words']}-word match across two paragraphs."
         if m.corpus == "prior":
             out.append(Finding(
                 kind="self_similarity", severity=Severity.major if m.words >= 40 else Severity.minor,
                 title=f"{m.words} words match your earlier work",
-                message=f"This passage ({m.words} words) is {what} text in your earlier work {src_label(m.source_sha)}.",
+                message=f"This passage ({m.words} words) is {what} text in your earlier work {src_label(m.source_sha)}.{also}",
                 suggestion="Cite the earlier work or rewrite the passage (text recycling).",
                 location=loc, evidence=ev, data=data,
             ))
             continue
         ref_index = src_ref.get(m.source_sha)
         if cited:
-            if m.words < min_words:
+            if m.meta.get("split_words", m.words) < min_words:
                 continue  # short shared wording next to a citation of the same source
             sev = Severity.major if m.words >= 30 else Severity.minor
             title = f"{m.words} words match a cited source without quotation marks"
@@ -547,7 +641,9 @@ def _similarity_findings(doc: Document, matches: list[Match], cited_in_par: dict
             title = f"{m.words} words match a source not found in the bibliography"
             msg = (f"This passage ({m.words} words) is {what} {src_label(m.source_sha)}, which could not be matched "
                    f"to any entry of the bibliography (check whether it is listed under another form).{also}")
-            sugg = "Add the source to the bibliography, cite it here, and quote or paraphrase the passage."
+            sugg = ("Check whether the wording is distinctive or a common expression before adding a citation."
+                    if m.meta.get("split_words", m.words) < min_words else
+                    "Check the source. If you used it, cite it and quote or paraphrase the passage.")
             kind = "similarity_unreferenced"
         out.append(Finding(kind=kind, severity=sev, title=title, message=msg, suggestion=sugg,
                            location=loc, evidence=ev, data=data))

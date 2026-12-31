@@ -28,7 +28,7 @@ class Match:
     source_sha: str
     s_start: int  # char offsets in the source's full text
     s_end: int
-    page: int
+    page: int | None
     words: int
     ratio: float
     cls: str  # identical | near_identical
@@ -66,41 +66,113 @@ def _extend(P: list[str], S: list[str], i: int, j: int, max_gap: int) -> tuple[i
 class SimilarityEngine:
     def __init__(self, library: SourceLibrary, cfg: SimilarityConfig, lang: str):
         self.lib, self.cfg, self.lang = library, cfg, lang
-        self._src_tokens: dict[str, list[Token]] = {}
-        self._src_index: dict[str, dict[int, list[int]]] = {}
 
-    def _source(self, sha: str) -> tuple[list[Token], dict[int, list[int]]]:
-        if sha not in self._src_tokens:
-            rec = self.lib.get(sha)
-            toks = tokenize(self.lib.text(sha).text, rec.lang if rec else self.lang)
-            index: dict[int, list[int]] = defaultdict(list)
-            for pos, h in enumerate(kgram_hashes([t.norm for t in toks], self.cfg.k)):
-                index[h].append(pos)
-            self._src_tokens[sha], self._src_index[sha] = toks, index
-        return self._src_tokens[sha], self._src_index[sha]
+    def _source(self, sha: str, lang: str) -> tuple[list[Token], dict[int, list[int]]]:
+        # Keep one full token index at a time even for a whole-library review.
+        toks = tokenize(self.lib.text(sha).text, lang)
+        index: dict[int, list[int]] = defaultdict(list)
+        for pos, h in enumerate(kgram_hashes([t.norm for t in toks], self.cfg.k)):
+            index[h].append(pos)
+        return toks, index
 
-    def paper_tokens(self, doc: Document, skip: set[str] | None = None) -> dict[str, list[Token]]:
+    def paper_tokens(self, doc: Document, skip: set[str] | None = None,
+                     lang: str | None = None) -> dict[str, list[Token]]:
         skip = skip or set()
         return {
-            p.id: tokenize(p.text, self.lang)
+            p.id: tokenize(p.text, lang or self.lang)
             for p in doc.paragraphs
             if p.kind in (ParagraphKind.body, ParagraphKind.caption) and p.id not in skip
         }
 
-    def find(self, doc: Document, shas: set[str], corpus: str = "sources", skip: set[str] | None = None) -> list[Match]:
+    def _boundaries(self, doc, ptoks):
+        """Index seeds spanning one break between adjacent body paragraphs."""
         k = self.cfg.k
-        ptoks = self.paper_tokens(doc, skip)
+        for a, b in zip(doc.paragraphs, doc.paragraphs[1:]):
+            if a.kind != ParagraphKind.body or b.kind != ParagraphKind.body or a.section != b.section:
+                continue
+            left, right = ptoks.get(a.id, []), ptoks.get(b.id, [])
+            if min(len(left), len(right)) < 4 or k < 2:
+                continue
+            tail = left[-(k - 1):]
+            seeds = kgram_hashes([t.norm for t in tail + right[:k - 1]], k)
+            if seeds:
+                yield a.id, b.id, len(tail), seeds
+
+    def _split_matches(self, boundaries, ptoks, sha, corpus, source, stoks, S, index, covered):
+        """Require a continuous normalized source span with at least four words on each side."""
+        for a, b, offset, seeds in boundaries:
+            best = None
+            left, right = ptoks[a], ptoks[b]
+            seen = set()
+            for i, h in enumerate(seeds):
+                for j in index.get(h, [])[:50]:
+                    mid = j + offset - i
+                    if mid in seen:
+                        continue
+                    seen.add(mid)
+                    before = after = 0
+                    while before < min(mid, len(left)) and left[-1 - before].norm == S[mid - 1 - before]:
+                        before += 1
+                    while after < min(len(S) - mid, len(right)) and right[after].norm == S[mid + after]:
+                        after += 1
+                    size = before + after
+                    if min(before, after) < 4 or size < self.cfg.min_words:
+                        continue
+                    if sum(w.isdigit() for w in S[mid-before:mid+after]) >= 0.7 * size:
+                        continue
+                    if best is None or size > best[0]:
+                        best = size, before, after, mid
+            if best is None:
+                continue
+            size, before, after, mid = best
+            spans = [(a, left[-before].start, left[-1].end), (b, right[0].start, right[after - 1].end)]
+            for pid, start, n, pos in ((a, len(left) - before, before, mid - before), (b, 0, after, mid)):
+                end = start + n
+                if any(covered[pid][start:end]):
+                    continue
+                covered[pid][start:end] = [True] * n
+                ss, se = stoks[pos].start, stoks[pos + n - 1].end
+                yield Match(
+                    paragraph_id=pid, p_start=ptoks[pid][start].start, p_end=ptoks[pid][end - 1].end,
+                    p_word_start=start, p_word_end=end, source_sha=sha, s_start=ss, s_end=se,
+                    page=source.page_of(ss), words=n, ratio=1.0, cls="identical", corpus=corpus,
+                    source_text=source.text[ss:se], meta={"split_words": size, "split_spans": spans},
+                )
+
+    def find(self, doc: Document, shas: set[str], corpus: str = "sources", skip: set[str] | None = None) -> list[Match]:
+        # Token offsets are language independent, stems are not. Match each index using its
+        # own stemmer so a verbatim passage in a bilingual paper still has identical hashes.
+        groups: dict[str, set[str]] = defaultdict(set)
+        for sha in sorted(shas):
+            rec = self.lib.get(sha)
+            if rec:
+                groups[rec.lang].add(sha)
+        matches = []
+        for lang, group in groups.items():
+            matches.extend(self._find_group(doc, group, corpus, skip, lang))
+        matches.sort(key=lambda m: (m.paragraph_id, m.p_start, -m.words, m.source_sha))
+        return matches
+
+    def _find_group(self, doc: Document, shas: set[str], corpus: str, skip: set[str] | None,
+                    lang: str) -> list[Match]:
+        k = self.cfg.k
+        ptoks = self.paper_tokens(doc, skip, lang)
         phashes = {pid: kgram_hashes([t.norm for t in toks], k) for pid, toks in ptoks.items()}
-        all_hashes = {h for hs in phashes.values() for h in hs}
-        candidates = self.lib.candidates(all_hashes, among=shas)
+        boundaries = list(self._boundaries(doc, ptoks))
+        hashes = {h for hs in phashes.values() for h in hs}
+        for _, _, _, seeds in boundaries:
+            hashes.update(seeds)
+        # Winnowing guarantees only one fingerprint for k + window - 1 words.
+        candidates = self.lib.candidates(hashes, among=shas, min_shared=1)
         matches: list[Match] = []
         for sha in sorted(candidates):
-            stoks, sindex = self._source(sha)
+            stoks, sindex = self._source(sha, lang)
             S = [t.norm for t in stoks]
             stext = self.lib.text(sha)
+            masks = {pid: [False] * len(toks) for pid, toks in ptoks.items()}
             for pid, toks in ptoks.items():
                 P = [t.norm for t in toks]
-                covered = [False] * len(P)
+                covered = masks[pid]
                 for i, h in enumerate(phashes[pid]):
                     if covered[i] or h not in sindex:
                         continue
@@ -128,7 +200,7 @@ class SimilarityEngine:
                         cls="identical" if ratio >= self.cfg.identical else "near_identical",
                         corpus=corpus, source_text=stext.text[s_start:s_end],
                     ))
-        matches.sort(key=lambda m: (m.paragraph_id, m.p_start, -m.words))
+            matches.extend(self._split_matches(boundaries, ptoks, sha, corpus, stext, stoks, S, sindex, masks))
         return matches
 
 
