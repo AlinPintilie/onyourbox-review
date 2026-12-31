@@ -1,6 +1,6 @@
 [package]
 name = "onyourbox-review"
-version = "0.3.0"
+version = "0.3.1"
 description = "Local, evidence-first review of scientific papers"
 license = "Apache-2.0"
 edition = "2021"
