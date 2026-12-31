@@ -1,4 +1,4 @@
-<img src="engine/src/review_engine/ui/mark.svg" width="64" alt="">
+<img src="app/icon-source.png" width="64" alt="">
 
 # OnYourBox Paper Review
 
