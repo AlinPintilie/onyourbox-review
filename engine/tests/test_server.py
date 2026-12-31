@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
 import time
 import urllib.error
@@ -187,3 +188,27 @@ def test_desktop_update_bridge(srv, monkeypatch, capsys):
     app.downloads.state = None
     assert call(base, "/api/desktop-update", "POST", {"install": True})[0] == 200
     assert "ONYOURBOX_INSTALL_UPDATE" in capsys.readouterr().out
+
+
+@pytest.mark.skipif(not os.getenv("REVIEW_BROWSER"), reason="requires Chromium")
+def test_active_step_label_sits_next_to_its_spinner(srv):
+    from playwright.sync_api import sync_playwright
+    base, _ = srv
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.environ["REVIEW_BROWSER"])
+        page = browser.new_page(viewport={"width": 980, "height": 720}, color_scheme="dark")
+        page.goto(base + "/?token=tok#settings")
+        page.locator("#view-settings").wait_for()  # startup has finished choosing a view
+        lefts = page.evaluate("""() => {
+            show("run");
+            document.querySelector("#run-progress").hidden = false;
+            step = 3;
+            renderSteps(true);
+            return [...document.querySelectorAll("#steps li")].map((li) => {
+                const range = document.createRange();
+                range.selectNodeContents(li.lastChild);
+                return Math.round(range.getBoundingClientRect().left);
+            });
+        }""")
+        browser.close()
+    assert len(lefts) == 5 and lefts[0] > 0 and len(set(lefts)) == 1, lefts
